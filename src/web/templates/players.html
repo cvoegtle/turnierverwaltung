@@ -3,13 +3,15 @@
 {% block title %}Spieler – {{ tournament.name }}{% endblock %}
 
 {% block content %}
-{% set is_locked = tournament.has_results() %}
-{% if is_locked %}
+{% set can_edit = is_unlocked(tournament) %}
+{% set results_locked = tournament.has_results() %}
+{% set can_modify_players = can_edit and not results_locked %}
+{% if results_locked %}
 <div class="flash-alert alert-warning" style="margin-bottom: 1.5rem;">
     <span>🔒 <strong>Spielerseite gesperrt:</strong> Es wurden bereits Spielergebnisse erfasst. Spieler können nicht mehr hinzugefügt, bearbeitet oder gelöscht werden.</span>
 </div>
 {% endif %}
-{% if wizard and not is_locked %}
+{% if wizard and can_modify_players %}
 <div class="wizard-header">
     <div class="wizard-stepper">
         <div class="wizard-step completed">
@@ -61,7 +63,7 @@
         </p>
     </div>
     <div>
-        {% if players | length >= 3 and not is_locked %}
+        {% if players | length >= 3 and can_modify_players %}
         <form action="{{ url_for('main.generate_seating', t_id=tournament.id) }}" method="POST" onsubmit="return confirm('Tischverteilung mit der aktuellen Spielerliste generieren?');">
             <button type="submit" class="btn btn-primary">🎲 Tischverteilung generieren</button>
         </form>
@@ -70,7 +72,7 @@
 </div>
 {% endif %}
 
-{% if not is_locked %}
+{% if can_modify_players %}
 <div class="players-add-grid">
     <div class="card" style="margin-bottom: 0;">
         <h3>Einzelnen Spieler hinzufügen</h3>
@@ -115,7 +117,7 @@
                         <th style="text-align: center; width: 120px;">{{ tournament.get_game(r_num).name or ('Runde ' ~ r_num) }}</th>
                         {% endfor %}
                         <th style="width: 120px; text-align: right;">Punkte bisher</th>
-                        {% if not is_locked %}
+                        {% if can_modify_players %}
                         <th style="width: 70px; text-align: right;">Aktionen</th>
                         {% endif %}
                     </tr>
@@ -125,7 +127,7 @@
                     <tr>
                         <td><span class="badge-number">#{{ p.number }}</span></td>
                         <td style="min-width: 260px;">
-                            {% if is_locked %}
+                            {% if not can_modify_players %}
                                 <strong>{{ p.name }}</strong>
                             {% else %}
                             <form id="edit-form-{{ p.number }}" action="{{ url_for('main.edit_player', t_id=tournament.id, number=p.number) }}" method="POST" class="inline-edit-form">
@@ -152,7 +154,7 @@
                         </td>
                         {% endfor %}
                         <td style="text-align: right; white-space: nowrap;"><strong>{{ p.total_score|german_number }}</strong> Pkt.</td>
-                        {% if not is_locked %}
+                        {% if can_modify_players %}
                         <td style="text-align: right;">
                             <form action="{{ url_for('main.delete_player', t_id=tournament.id, number=p.number) }}" method="POST" style="display: inline;" onsubmit="return confirm('Spieler #{{ p.number }} wirklich löschen?');">
                                 {% if wizard %}<input type="hidden" name="wizard" value="1">{% endif %}
@@ -174,7 +176,11 @@
         </div>
     {% else %}
         <div class="empty-state">
-            <p>Noch keine Spieler registriert. Trage oben die Teilnehmer ein.</p>
+            {% if can_edit %}
+                <p>Noch keine Spieler registriert. Trage oben die Teilnehmer ein.</p>
+            {% else %}
+                <p>Noch keine Spieler registriert.</p>
+            {% endif %}
         </div>
     {% endif %}
 </div>

@@ -73,7 +73,7 @@ class DatastoreTournamentRepository(TournamentRepository):
         entity["date"] = tournament.date
         entity["created_at"] = tournament.created_at
         entity["updated_at"] = datetime.datetime.now(datetime.timezone.utc)
-        entity["data"] = json.dumps(tournament.to_dict(), ensure_ascii=False)
+        entity["data"] = json.dumps(tournament.to_dict(include_secrets=True), ensure_ascii=False)
         self.client.put(entity)
 
     def delete(self, tournament_id: str) -> None:

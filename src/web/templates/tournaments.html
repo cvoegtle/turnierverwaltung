@@ -32,6 +32,11 @@
                         <div class="tournament-meta">
                             <span>👥 {{ t.players | length }} Spieler</span>
                             <span>🎯 {{ t.rounds | length }} Runden</span>
+                            {% if is_unlocked(t) %}
+                                <span class="lock-status unlocked">🔓 Bearbeitbar</span>
+                            {% else %}
+                                <span class="lock-status locked">🔒 Schreibgeschützt</span>
+                            {% endif %}
                             {% if not t.has_all_games() %}
                                 <span style="color: #d97706; font-weight: 600;">⚠️ Spiele unvollständig</span>
                             {% endif %}
@@ -42,14 +47,20 @@
                                 <a href="{{ url_for('main.tournament_dashboard', t_id=t.id) }}" class="btn btn-primary btn-sm">
                                     Turnier öffnen →
                                 </a>
-                            {% else %}
+                            {% elif is_unlocked(t) %}
                                 <a href="{{ url_for('main.games', t_id=t.id, wizard=1) }}" class="btn btn-warning btn-sm">
                                     Spiele erfassen →
                                 </a>
+                            {% else %}
+                                <a href="{{ url_for('main.games', t_id=t.id) }}" class="btn btn-primary btn-sm">
+                                    Turnier öffnen →
+                                </a>
                             {% endif %}
+                            {% if is_unlocked(t) %}
                             <form action="{{ url_for('main.delete_tournament', t_id=t.id) }}" method="POST" onsubmit="return confirm('Möchtest du das Turnier \'{{ t.name }}\' wirklich unwiderruflich löschen?');">
                                 <button type="submit" class="btn btn-sm btn-danger">Löschen</button>
                             </form>
+                            {% endif %}
                         </div>
                     </div>
                     {% endfor %}
@@ -65,17 +76,31 @@
     <div class="side-column">
         <div class="card card-highlight">
             <h3>＋ Neues Turnier anlegen</h3>
-            <p class="form-hint">Gib dem Turnier einen Namen und einen Termin (Datum):</p>
-            <form action="{{ url_for('main.create_tournament') }}" method="POST">
+            <p class="form-hint">Gib dem Turnier einen Namen, einen Termin und ein Passwort zum Bearbeiten:</p>
+            <form id="create-tournament-form" action="{{ url_for('main.create_tournament') }}" method="POST">
                 <div class="form-group">
                     <label for="name">Name des Turniers</label>
-                    <input type="text" id="name" name="name" class="form-input" placeholder="z.B. Herbstturnier 2026" required autofocus>
+                    <input type="text" id="name" name="name" class="form-input" placeholder="z.B. Herbstturnier 2026" value="{{ form_name if form_name is defined else '' }}" required autofocus>
                 </div>
 
                 <div class="form-group">
                     <label for="date">Termin / Datum</label>
-                    <input type="date" id="date" name="date" class="form-input" value="{{ today_date }}">
+                    <input type="date" id="date" name="date" class="form-input" value="{{ form_date if form_date is defined else today_date }}">
                 </div>
+
+                <div class="form-group">
+                    <label for="password">Turnier-Passwort</label>
+                    <input type="password" id="password" name="password" class="form-input" minlength="4" autocomplete="new-password" placeholder="Mindestens 4 Zeichen" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password_confirm">Passwort bestätigen</label>
+                    <input type="password" id="password_confirm" name="password_confirm" class="form-input" minlength="4" autocomplete="new-password" placeholder="Passwort wiederholen" required>
+                </div>
+
+                <p class="form-hint" style="margin-top: -0.5rem; font-size: 0.8rem; color: #475569;">
+                    Nur wer dieses Passwort kennt, kann das Turnier bearbeiten oder löschen. Alle anderen sehen es im Lesemodus.
+                </p>
 
                 <button type="submit" class="btn btn-success btn-block">Turnier anlegen & Spiele eingeben →</button>
                 <p class="form-hint" style="margin-top: 0.6rem; text-align: center; font-size: 0.8rem; color: #475569;">
@@ -85,4 +110,29 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('create-tournament-form');
+    if (!form) return;
+    form.addEventListener('submit', function(e) {
+        const pw = document.getElementById('password');
+        const pwConfirm = document.getElementById('password_confirm');
+        if (!pw || !pwConfirm) return;
+        if (!pw.value.trim() || pw.value.length < 4) {
+            e.preventDefault();
+            alert('Das Passwort muss mindestens 4 Zeichen lang sein.');
+            pw.focus();
+            return;
+        }
+        if (pw.value !== pwConfirm.value) {
+            e.preventDefault();
+            alert('Die eingegebenen Passwörter stimmen nicht überein.');
+            pwConfirm.focus();
+        }
+    });
+});
+</script>
 {% endblock %}

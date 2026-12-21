@@ -15,7 +15,7 @@
                 <span class="brand-name">Turnierverwaltung</span>
             </a>
             <nav class="main-nav">
-                {% if tournament %}
+                {% if tournament is defined and tournament %}
                     <span class="active-tournament-chip" title="Aktives Turnier">
                         {{ tournament.name }}{% if tournament.date %} ({{ tournament.formatted_date }}){% endif %}
                     </span>
@@ -36,6 +36,18 @@
                     {% else %}
                         <a href="{{ url_for('main.games', t_id=tournament.id) }}" class="nav-link active">🎮&nbsp;Spiele erfassen (Pflicht)</a>
                     {% endif %}
+                    {% if is_unlocked(tournament) %}
+                        <form action="{{ url_for('main.lock_tournament', t_id=tournament.id) }}" method="POST" class="nav-auth-form">
+                            <input type="hidden" name="next" value="{{ request.path }}">
+                            <button type="submit" class="nav-auth-btn unlocked" title="Bearbeitungsmodus beenden">🔓&nbsp;Sperren</button>
+                        </form>
+                    {% elif tournament.has_password %}
+                        <button type="button" class="nav-auth-btn locked" onclick="openUnlockModal();" title="Mit Passwort entsperren">🔒&nbsp;Entsperren</button>
+                    {% elif admin_reset_enabled %}
+                        <button type="button" class="nav-auth-btn locked" onclick="openUnlockModal();" title="Passwort als Admin festlegen">🔑&nbsp;Admin-Reset</button>
+                    {% else %}
+                        <span class="nav-auth-badge readonly" title="Bestehendes Turnier ohne Passwort">🔒&nbsp;Schreibgeschützt</span>
+                    {% endif %}
                 {% endif %}
                 <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}">📁&nbsp;Alle&nbsp;Turniere</a>
             </nav>
@@ -44,6 +56,20 @@
 
     <main class="main-content">
         <div class="container">
+            {% if tournament is defined and tournament and not is_unlocked(tournament) %}
+                <div class="readonly-banner no-print">
+                    {% if tournament.has_password %}
+                        <span>🔒 <strong>Schreibgeschützter Modus</strong> – Du kannst dieses Turnier ansehen, aber nicht bearbeiten.</span>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="openUnlockModal();">Passwort eingeben</button>
+                    {% elif admin_reset_enabled %}
+                        <span>🔒 <strong>Schreibgeschützter Modus</strong> – Dieses bestehende Turnier hat kein Passwort und ist nur lesbar.</span>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="openUnlockModal();">🔑 Passwort als Admin setzen</button>
+                    {% else %}
+                        <span>🔒 <strong>Schreibgeschützter Modus</strong> – Dieses bestehende Turnier hat kein Passwort und ist nur lesbar.</span>
+                    {% endif %}
+                </div>
+            {% endif %}
+
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     <div class="flash-messages">
@@ -65,7 +91,7 @@
         <div class="container footer-content">
             <p>Spieleclub Paderborn – Turniersystem</p>
             <div class="footer-links">
-                {% if tournament and tournament.has_all_games() %}
+                {% if tournament is defined and tournament and tournament.has_all_games() %}
                     <a href="{{ url_for('main.export_mediawiki', t_id=tournament.id) }}">MediaWiki Export</a>
                     <a href="{{ url_for('main.export_json', t_id=tournament.id) }}">JSON Export</a>
                 {% endif %}
@@ -73,6 +99,126 @@
             </div>
         </div>
     </footer>
+
+    {% if tournament is defined and tournament and not is_unlocked(tournament) and (tournament.has_password or admin_reset_enabled) %}
+    <dialog id="unlock-modal" class="unlock-dialog" aria-labelledby="unlock-modal-title">
+        <div class="unlock-dialog-body">
+            <div class="unlock-dialog-header">
+                <h3 id="unlock-modal-title">
+                    {% if tournament.has_password %}🔒 Turnier entsperren{% else %}🔑 Passwort als Admin festlegen{% endif %}
+                </h3>
+                <button type="button" class="close-btn" onclick="closeUnlockModal();" aria-label="Schließen">×</button>
+            </div>
+
+            {% if tournament.has_password %}
+            <form action="{{ url_for('main.unlock_tournament', t_id=tournament.id) }}" method="POST">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <p class="form-hint">
+                    Gib das Passwort für <strong>{{ tournament.name }}</strong> ein, um Änderungen vorzunehmen.
+                </p>
+                <div class="form-group">
+                    <label for="unlock-password">Turnier-Passwort</label>
+                    <input type="password" id="unlock-password" name="password" class="form-input" autocomplete="current-password" required placeholder="Passwort eingeben">
+                </div>
+                <div class="unlock-dialog-actions">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="closeUnlockModal();">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary btn-sm">🔓 Entsperren</button>
+                </div>
+            </form>
+            {% endif %}
+
+            {% if admin_reset_enabled %}
+                {% if tournament.has_password %}
+                <details class="admin-reset-details">
+                    <summary>🔑 Passwort vergessen? (Admin-Reset)</summary>
+                    <form action="{{ url_for('main.admin_reset_password', t_id=tournament.id) }}" method="POST" class="admin-reset-form">
+                        <input type="hidden" name="next" value="{{ request.path }}">
+                        <p class="form-hint">
+                            Mit dem Admin-Master-Passwort kannst du ein neues Turnier-Passwort vergeben. Alle anderen Sessions werden dabei gesperrt.
+                        </p>
+                        <div class="form-group">
+                            <label for="admin-reset-password">Admin-Passwort</label>
+                            <input type="password" id="admin-reset-password" name="admin_password" class="form-input" autocomplete="off" required placeholder="Admin-Passwort eingeben">
+                        </div>
+                        <div class="form-group">
+                            <label for="admin-new-password">Neues Turnier-Passwort</label>
+                            <input type="password" id="admin-new-password" name="new_password" class="form-input" minlength="4" autocomplete="new-password" required placeholder="Mindestens 4 Zeichen">
+                        </div>
+                        <div class="form-group">
+                            <label for="admin-new-password-confirm">Neues Passwort bestätigen</label>
+                            <input type="password" id="admin-new-password-confirm" name="new_password_confirm" class="form-input" minlength="4" autocomplete="new-password" required placeholder="Passwort wiederholen">
+                        </div>
+                        <div class="unlock-dialog-actions">
+                            <button type="submit" class="btn btn-warning btn-sm">🔑 Passwort neu setzen &amp; entsperren</button>
+                        </div>
+                    </form>
+                </details>
+                {% else %}
+                <form action="{{ url_for('main.admin_reset_password', t_id=tournament.id) }}" method="POST" class="admin-reset-form">
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    <p class="form-hint">
+                        Dieses Turnier hat noch kein Passwort. Lege mit dem Admin-Master-Passwort ein Passwort für <strong>{{ tournament.name }}</strong> fest.
+                    </p>
+                    <div class="form-group">
+                        <label for="admin-reset-password">Admin-Passwort</label>
+                        <input type="password" id="admin-reset-password" name="admin_password" class="form-input" autocomplete="off" required placeholder="Admin-Passwort eingeben">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-new-password">Neues Turnier-Passwort</label>
+                        <input type="password" id="admin-new-password" name="new_password" class="form-input" minlength="4" autocomplete="new-password" required placeholder="Mindestens 4 Zeichen">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-new-password-confirm">Neues Passwort bestätigen</label>
+                        <input type="password" id="admin-new-password-confirm" name="new_password_confirm" class="form-input" minlength="4" autocomplete="new-password" required placeholder="Passwort wiederholen">
+                    </div>
+                    <div class="unlock-dialog-actions">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="closeUnlockModal();">Abbrechen</button>
+                        <button type="submit" class="btn btn-warning btn-sm">🔑 Passwort neu setzen &amp; entsperren</button>
+                    </div>
+                </form>
+                {% endif %}
+            {% endif %}
+        </div>
+    </dialog>
+    <script>
+    function openUnlockModal() {
+        const dialog = document.getElementById('unlock-modal');
+        if (!dialog) return;
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute('open', 'open');
+        }
+        {% if tournament.has_password and admin_reset_enabled %}
+        const focusTarget = document.getElementById('unlock-password') || document.getElementById('admin-reset-password');
+        {% elif tournament.has_password %}
+        const focusTarget = document.getElementById('unlock-password');
+        {% else %}
+        const focusTarget = document.getElementById('admin-reset-password');
+        {% endif %}
+        if (focusTarget) focusTarget.focus();
+    }
+    function closeUnlockModal() {
+        const dialog = document.getElementById('unlock-modal');
+        if (!dialog) return;
+        if (typeof dialog.close === 'function') {
+            dialog.close();
+        } else {
+            dialog.removeAttribute('open');
+        }
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+        const dialog = document.getElementById('unlock-modal');
+        if (!dialog) return;
+        dialog.addEventListener('click', function(event) {
+            if (event.target === dialog) {
+                closeUnlockModal();
+            }
+        });
+    });
+    </script>
+    {% endif %}
+
     {% block scripts %}{% endblock %}
 </body>
 </html>

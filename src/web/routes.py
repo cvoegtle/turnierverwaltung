@@ -17,12 +17,35 @@ from flask import (
 )
 from src.domain.tournament import Tournament
 from src.persistence.repository import TournamentRepository
+from src.web.auth import (
+    ADMIN_RATE_LIMIT_SCOPE,
+    UnlockRateLimiter,
+    get_client_ip,
+    get_safe_redirect_url,
+    is_admin_reset_enabled,
+    is_tournament_unlocked,
+    lock_tournament_session,
+    unlock_tournament_session,
+    verify_admin_password,
+)
 
 bp = Blueprint("main", __name__)
 
 
 def get_repo() -> TournamentRepository:
     return current_app.extensions["repository"]
+
+
+def get_rate_limiter() -> UnlockRateLimiter:
+    return current_app.extensions["unlock_rate_limiter"]
+
+
+@bp.context_processor
+def inject_auth_helpers():
+    return {
+        "is_unlocked": is_tournament_unlocked,
+        "admin_reset_enabled": is_admin_reset_enabled(),
+    }
 
 
 def get_tournament_or_404(t_id: str) -> Tournament:
@@ -34,6 +57,32 @@ def get_tournament_or_404(t_id: str) -> Tournament:
 
 
 @bp.before_request
+def enforce_write_protection():
+    if not request.endpoint or not request.endpoint.startswith("main."):
+        return None
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    if request.endpoint in {
+        "main.create_tournament",
+        "main.unlock_tournament",
+        "main.lock_tournament",
+        "main.admin_reset_password",
+    }:
+        return None
+
+    t_id = request.view_args.get("t_id") if request.view_args else None
+    if not t_id:
+        return None
+
+    tournament = get_tournament_or_404(t_id)
+    if not is_tournament_unlocked(tournament):
+        abort(
+            403,
+            description="Dieses Turnier ist schreibgeschützt. Bitte entsperre es zuerst mit dem Passwort.",
+        )
+
+
+@bp.before_request
 def enforce_games_configured():
     if not request.endpoint or not request.endpoint.startswith("main."):
         return None
@@ -42,6 +91,9 @@ def enforce_games_configured():
         "main.index",
         "main.create_tournament",
         "main.delete_tournament",
+        "main.unlock_tournament",
+        "main.lock_tournament",
+        "main.admin_reset_password",
         "main.games",
     }
     if request.endpoint in excluded_endpoints:
@@ -93,18 +145,173 @@ def create_tournament():
 
     name = request.form.get("name", "").strip()
     date_val = request.form.get("date", "").strip()
+    password = request.form.get("password", "")
+    password_confirm = request.form.get("password_confirm", "")
+    today_date = datetime.date.today().isoformat()
 
     if not name:
         flash("Bitte einen Turniernamen eingeben.", "warning")
-        return redirect(url_for("main.index"))
+        return render_template(
+            "tournaments.html",
+            tournaments=repo.list_all(),
+            today_date=today_date,
+            form_name=name,
+            form_date=date_val,
+        )
 
     tournament = Tournament(name=name, date=date_val)
+    try:
+        tournament.set_password(password, password_confirm)
+    except ValueError as e:
+        flash(str(e), "danger")
+        return render_template(
+            "tournaments.html",
+            tournaments=repo.list_all(),
+            today_date=today_date,
+            form_name=name,
+            form_date=date_val,
+        )
+
     repo.save(tournament)
+    unlock_tournament_session(tournament)
     flash(
         f"Turnier '{tournament.name}' angelegt! Schritt 1 abgeschlossen. Bitte lege nun die 4 Spiele fest.",
         "success",
     )
     return redirect(url_for("main.games", t_id=tournament.id, wizard=1))
+
+
+@bp.route("/tournaments/<t_id>/unlock", methods=["POST"])
+def unlock_tournament(t_id: str):
+    tournament = get_tournament_or_404(t_id)
+    fallback = (
+        url_for("main.tournament_dashboard", t_id=t_id)
+        if tournament.has_all_games()
+        else url_for("main.games", t_id=t_id, wizard=1)
+    )
+    target_url = get_safe_redirect_url(request.form.get("next"), fallback)
+
+    if not tournament.has_password:
+        flash("Dieses Turnier hat kein Passwort und ist dauerhaft schreibgeschützt.", "warning")
+        return redirect(target_url)
+
+    client_ip = get_client_ip()
+    limiter = get_rate_limiter()
+    allowed, retry_after = limiter.check_limit(client_ip, t_id)
+    if not allowed:
+        return (
+            render_template(
+                "429.html",
+                tournament=tournament,
+                retry_after=retry_after,
+                back_url=target_url,
+            ),
+            429,
+            {"Retry-After": str(retry_after)},
+        )
+
+    candidate = request.form.get("password", "")
+    if tournament.verify_password(candidate):
+        limiter.reset(client_ip, t_id)
+        unlock_tournament_session(tournament)
+        flash(f"Bearbeitungsmodus für '{tournament.name}' aktiviert.", "success")
+    else:
+        limiter.record_failure(client_ip, t_id)
+        flash("Falsches Passwort. Das Turnier bleibt schreibgeschützt.", "danger")
+
+    return redirect(target_url)
+
+
+@bp.route("/tournaments/<t_id>/lock", methods=["POST"])
+def lock_tournament(t_id: str):
+    tournament = get_tournament_or_404(t_id)
+    lock_tournament_session(t_id)
+    flash("Bearbeitungsmodus beendet. Das Turnier ist wieder schreibgeschützt.", "info")
+    fallback = (
+        url_for("main.tournament_dashboard", t_id=t_id)
+        if tournament.has_all_games()
+        else url_for("main.games", t_id=t_id)
+    )
+    return redirect(get_safe_redirect_url(request.form.get("next"), fallback))
+
+
+@bp.route("/tournaments/<t_id>/password", methods=["POST"])
+def change_password(t_id: str):
+    repo = get_repo()
+    tournament = get_tournament_or_404(t_id)
+    current_password = request.form.get("current_password", "")
+    new_password = request.form.get("new_password", "")
+    new_password_confirm = request.form.get("new_password_confirm", "")
+
+    if not tournament.verify_password(current_password):
+        flash("Das aktuelle Passwort ist nicht korrekt.", "danger")
+        return redirect(url_for("main.tournament_dashboard", t_id=t_id))
+
+    try:
+        tournament.set_password(new_password, new_password_confirm)
+    except ValueError as e:
+        flash(str(e), "danger")
+        return redirect(url_for("main.tournament_dashboard", t_id=t_id))
+
+    repo.save(tournament)
+    unlock_tournament_session(tournament)
+    flash("Turnier-Passwort wurde erfolgreich geändert.", "success")
+    return redirect(url_for("main.tournament_dashboard", t_id=t_id))
+
+
+@bp.route("/tournaments/<t_id>/admin-reset-password", methods=["POST"])
+def admin_reset_password(t_id: str):
+    repo = get_repo()
+    tournament = get_tournament_or_404(t_id)
+    fallback = (
+        url_for("main.tournament_dashboard", t_id=t_id)
+        if tournament.has_all_games()
+        else url_for("main.games", t_id=t_id, wizard=1)
+    )
+    target_url = get_safe_redirect_url(request.form.get("next"), fallback)
+
+    if not is_admin_reset_enabled():
+        abort(403, description="Admin-Passwort-Reset ist nicht konfiguriert.")
+
+    client_ip = get_client_ip()
+    limiter = get_rate_limiter()
+    allowed, retry_after = limiter.check_limit(client_ip, ADMIN_RATE_LIMIT_SCOPE)
+    if not allowed:
+        return (
+            render_template(
+                "429.html",
+                tournament=tournament,
+                retry_after=retry_after,
+                back_url=target_url,
+            ),
+            429,
+            {"Retry-After": str(retry_after)},
+        )
+
+    admin_password = request.form.get("admin_password", "")
+    if not verify_admin_password(admin_password):
+        limiter.record_failure(client_ip, ADMIN_RATE_LIMIT_SCOPE)
+        flash("Falsches Admin-Passwort. Das Turnier-Passwort wurde nicht geändert.", "danger")
+        return redirect(target_url)
+
+    limiter.reset(client_ip, ADMIN_RATE_LIMIT_SCOPE)
+
+    new_password = request.form.get("new_password", "")
+    new_password_confirm = request.form.get("new_password_confirm", "")
+    try:
+        tournament.set_password(new_password, new_password_confirm)
+    except ValueError as e:
+        flash(str(e), "danger")
+        return redirect(target_url)
+
+    repo.save(tournament)
+    unlock_tournament_session(tournament)
+    limiter.reset(client_ip, t_id)
+    flash(
+        f"Passwort für '{tournament.name}' wurde per Admin-Reset neu gesetzt. Bearbeitungsmodus ist aktiv.",
+        "success",
+    )
+    return redirect(target_url)
 
 
 

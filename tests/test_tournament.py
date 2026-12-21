@@ -230,3 +230,71 @@ def test_alphabetical_table_labeling():
     t2 = Table(table_number=2, round_number=1, capacity=4)
     assert t2.table_label == "B"
     assert t2.name == "Tisch B"
+
+
+def test_tournament_password_hashing_and_serialization():
+    t = Tournament(name="Geschütztes Turnier", date="2026-12-01")
+    assert t.has_password is False
+    assert t.password_hash is None
+    assert t.verify_password("anything") is False
+    assert t.password_fingerprint() == ""
+
+    # Validation errors
+    for bad_pw, bad_confirm, match in [
+        ("", "", "nicht leer"),
+        ("    ", "    ", "nicht leer"),
+        ("abc", "abc", "mindestens 4 Zeichen"),
+        ("abcd", "efgh", "stimmen nicht überein"),
+    ]:
+        with pytest.raises(ValueError, match=match):
+            t.set_password(bad_pw, bad_confirm)
+
+    # Set valid password
+    t.set_password("geheim123", "geheim123")
+    assert t.has_password is True
+    assert t.password_hash is not None
+    assert t.password_hash.startswith("scrypt:")
+    assert "geheim123" not in t.password_hash
+    assert t.verify_password("geheim123") is True
+    assert t.verify_password("falsch") is False
+    assert t.verify_password("") is False
+
+    # Same password produces different hashes (random salt)
+    first_hash = t.password_hash
+    first_fp = t.password_fingerprint()
+    assert len(first_fp) == 16
+    t.set_password("geheim123", "geheim123")
+    assert t.password_hash != first_hash
+    assert t.password_fingerprint() != first_fp
+    assert t.verify_password("geheim123") is True
+
+    # Public serialization omits password_hash
+    public_dict = t.to_dict()
+    assert "password_hash" not in public_dict
+
+    # Secret serialization includes password_hash and round-trips
+    secret_dict = t.to_dict(include_secrets=True)
+    assert secret_dict["password_hash"] == t.password_hash
+    restored = Tournament.from_dict(secret_dict)
+    assert restored.has_password is True
+    assert restored.verify_password("geheim123") is True
+    assert restored.verify_password("falsch") is False
+
+    # Backwards compatibility: from_dict without password_hash
+    legacy = Tournament.from_dict(public_dict)
+    assert legacy.has_password is False
+    assert legacy.password_hash is None
+    assert legacy.verify_password("geheim123") is False
+
+
+def test_security_verify_malformed_hashes():
+    from src.domain.security import verify_password
+
+    assert verify_password(None, "secret") is False
+    assert verify_password("", "secret") is False
+    assert verify_password("plain$salt$hash", "secret") is False
+    assert verify_password("scrypt:notanint:8:1$00$00", "secret") is False
+    assert verify_password("scrypt:3:8:1$00$00", "secret") is False  # n not power of 2
+    assert verify_password("scrypt:16384:8:1$zzzz$00", "secret") is False
+    assert verify_password("scrypt:16384:8:1$00$", "secret") is False
+

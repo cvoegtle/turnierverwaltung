@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}429 – Zu viele Versuche{% endblock %}
+
+{% block content %}
+<div class="card card-narrow empty-state" style="margin-top: 2rem;">
+    <h1 style="margin-bottom: 0.75rem;">⏳ 429 – Zu viele Versuche</h1>
+    <p style="margin-bottom: 1.5rem;">
+        Zu viele fehlgeschlagene Passwortversuche. Bitte warte noch <strong>{{ retry_after }} Sekunden</strong> und versuche es erneut.
+    </p>
+    <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+        <a href="{{ back_url }}" class="btn btn-primary">Zurück</a>
+        <a href="{{ url_for('main.index') }}" class="btn btn-outline">Zur Turnierübersicht</a>
+    </div>
+</div>
+{% endblock %}

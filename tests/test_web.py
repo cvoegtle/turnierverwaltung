@@ -30,7 +30,12 @@ def test_tournaments_index_and_creation(client):
     # Create tournament with name and date (Termin)
     resp = client.post(
         "/tournaments/new",
-        data={"name": "Herbstturnier 2026", "date": "2026-10-24"},
+        data={
+            "name": "Herbstturnier 2026",
+            "date": "2026-10-24",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
         follow_redirects=True,
     )
     assert resp.status_code == 200
@@ -74,7 +79,15 @@ def test_tournaments_index_and_creation(client):
 
 def test_edit_and_delete_tournament(client):
     # Create tournament
-    client.post("/tournaments/new", data={"name": "Altes Turnier", "date": "2026-05-01"})
+    client.post(
+        "/tournaments/new",
+        data={
+            "name": "Altes Turnier",
+            "date": "2026-05-01",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
+    )
     repo = client.application.extensions["repository"]
     t = repo.list_all()[0]
     t.set_all_games({1: "Spiel A", 2: "Spiel B", 3: "Spiel C", 4: "Spiel D"})
@@ -97,7 +110,15 @@ def test_edit_and_delete_tournament(client):
 
 
 def test_players_crud_within_tournament(client):
-    client.post("/tournaments/new", data={"name": "Turnier 1", "date": "2026-10-24"})
+    client.post(
+        "/tournaments/new",
+        data={
+            "name": "Turnier 1",
+            "date": "2026-10-24",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
+    )
     repo = client.application.extensions["repository"]
     t = repo.list_all()[0]
 
@@ -152,7 +173,15 @@ def test_players_crud_within_tournament(client):
 
 
 def test_games_configuration(client):
-    client.post("/tournaments/new", data={"name": "Turnier 1", "date": "2026-10-24"})
+    client.post(
+        "/tournaments/new",
+        data={
+            "name": "Turnier 1",
+            "date": "2026-10-24",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
+    )
     repo = client.application.extensions["repository"]
     t = repo.list_all()[0]
 
@@ -181,7 +210,15 @@ def test_games_configuration(client):
 
 def test_complete_tournament_flow(client):
     # 1. Create tournament
-    client.post("/tournaments/new", data={"name": "Meisterschaft 2026", "date": "2026-10-24"})
+    client.post(
+        "/tournaments/new",
+        data={
+            "name": "Meisterschaft 2026",
+            "date": "2026-10-24",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
+    )
     repo = client.application.extensions["repository"]
     t = repo.list_all()[0]
 
@@ -295,7 +332,12 @@ def test_guided_tournament_creation_wizard(client):
     # Step 1: Create tournament via POST /tournaments/new
     resp = client.post(
         "/tournaments/new",
-        data={"name": "Wizard Cup", "date": "2026-11-15"},
+        data={
+            "name": "Wizard Cup",
+            "date": "2026-11-15",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
     )
     assert resp.status_code == 302
     repo = client.application.extensions["repository"]
@@ -406,7 +448,15 @@ def test_guided_tournament_creation_wizard(client):
 
 def test_game_recording_mandatory_and_validation(client):
     # 1. Create a tournament
-    client.post("/tournaments/new", data={"name": "Sperr-Turnier", "date": "2026-10-30"})
+    client.post(
+        "/tournaments/new",
+        data={
+            "name": "Sperr-Turnier",
+            "date": "2026-10-30",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
+    )
     repo = client.application.extensions["repository"]
     t = repo.list_all()[0]
 

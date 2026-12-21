@@ -3,6 +3,7 @@
 {% block title %}{{ tournament.name }}{% endblock %}
 
 {% block content %}
+{% set can_edit = is_unlocked(tournament) %}
 <div class="dashboard-header">
     <div class="title-area">
         <h1>{{ tournament.name }}</h1>
@@ -10,13 +11,18 @@
             {% if tournament.date %}
                 📅 Termin: <strong>{{ tournament.formatted_date }}</strong> &nbsp;&nbsp;
             {% endif %}
+            {% if can_edit %}
             <button type="button" class="btn-link" onclick="document.getElementById('edit-tournament-box').style.display = document.getElementById('edit-tournament-box').style.display === 'none' ? 'block' : 'none';">
                 ✏️ Daten bearbeiten
             </button>
+            <button type="button" class="btn-link" onclick="document.getElementById('change-password-box').style.display = document.getElementById('change-password-box').style.display === 'none' ? 'block' : 'none';">
+                🔑 Passwort ändern
+            </button>
+            {% endif %}
         </p>
     </div>
     <div class="action-buttons">
-        {% if not tournament.rounds and player_count >= 3 %}
+        {% if can_edit and not tournament.rounds and player_count >= 3 %}
         <form action="{{ url_for('main.generate_seating', t_id=tournament.id) }}" method="POST">
             <button type="submit" class="btn btn-primary">
                 🎲 Tischverteilung berechnen
@@ -26,6 +32,7 @@
     </div>
 </div>
 
+{% if can_edit %}
 <div id="edit-tournament-box" class="card" style="display: none; margin-bottom: 1.5rem; background: #f8fafc;">
     <h3>Turnierdaten bearbeiten</h3>
     <form action="{{ url_for('main.edit_tournament', t_id=tournament.id) }}" method="POST" class="inline-edit-grid">
@@ -44,7 +51,33 @@
     </form>
 </div>
 
-{% if player_count < 3 or not tournament.rounds %}
+<div id="change-password-box" class="card" style="display: none; margin-bottom: 1.5rem; background: #f8fafc;">
+    <h3>🔑 Passwort ändern</h3>
+    <p class="form-hint">Nach einer Passwortänderung werden alle anderen Browser-Sessions automatisch gesperrt.</p>
+    <form action="{{ url_for('main.change_password', t_id=tournament.id) }}" method="POST">
+        <div class="inline-edit-grid">
+            <div class="form-group">
+                <label for="current_password">Aktuelles Passwort</label>
+                <input type="password" id="current_password" name="current_password" class="form-input" autocomplete="current-password" required>
+            </div>
+            <div class="form-group">
+                <label for="new_password">Neues Passwort</label>
+                <input type="password" id="new_password" name="new_password" class="form-input" minlength="4" autocomplete="new-password" placeholder="Mind. 4 Zeichen" required>
+            </div>
+            <div class="form-group">
+                <label for="new_password_confirm">Neues Passwort bestätigen</label>
+                <input type="password" id="new_password_confirm" name="new_password_confirm" class="form-input" minlength="4" autocomplete="new-password" required>
+            </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <button type="submit" class="btn btn-primary btn-sm">Passwort speichern</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('change-password-box').style.display='none';">Abbrechen</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+{% if can_edit and (player_count < 3 or not tournament.rounds) %}
 <div class="wizard-banner" style="margin-bottom: 2rem;">
     <div>
         <div class="wizard-banner-title">🚀 Turnier einrichten</div>
@@ -68,8 +101,10 @@
         <div class="stat-footer">
             {% if tournament.has_results() %}
                 <a href="{{ url_for('main.players', t_id=tournament.id) }}">🔒 Spielerliste (gesperrt) →</a>
-            {% else %}
+            {% elif can_edit %}
                 <a href="{{ url_for('main.players', t_id=tournament.id) }}">Spieler verwalten →</a>
+            {% else %}
+                <a href="{{ url_for('main.players', t_id=tournament.id) }}">Spieler ansehen →</a>
             {% endif %}
         </div>
     </div>
@@ -79,7 +114,11 @@
         <div class="stat-value">4</div>
         <div class="stat-label">Turnierrunden</div>
         <div class="stat-footer">
-            <a href="{{ url_for('main.games', t_id=tournament.id) }}">Spiele anpassen →</a>
+            {% if can_edit %}
+                <a href="{{ url_for('main.games', t_id=tournament.id) }}">Spiele anpassen →</a>
+            {% else %}
+                <a href="{{ url_for('main.games', t_id=tournament.id) }}">Spiele ansehen →</a>
+            {% endif %}
         </div>
     </div>
 
@@ -142,6 +181,7 @@
     </div>
 </section>
 
+{% if can_edit %}
 <div class="danger-zone">
     <h3>Turnier-Aktionen (Kritische Aktionen)</h3>
     <div class="danger-zone-content-list">
@@ -172,4 +212,5 @@
         </div>
     </div>
 </div>
+{% endif %}
 {% endblock %}

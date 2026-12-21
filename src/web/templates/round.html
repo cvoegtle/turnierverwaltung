@@ -3,6 +3,7 @@
 {% block title %}Runde {{ round_num }} – {{ game.name }} ({{ tournament.name }}){% endblock %}
 
 {% block content %}
+{% set can_edit = is_unlocked(tournament) %}
 <div class="page-header">
     <div>
         <div class="round-nav-tabs">
@@ -23,7 +24,7 @@
         </p>
     </div>
     <div>
-        {% if not tables %}
+        {% if can_edit and not tables %}
         <form action="{{ url_for('main.generate_seating', t_id=tournament.id) }}" method="POST">
             <button type="submit" class="btn btn-primary">🎲 Tischverteilung jetzt generieren</button>
         </form>
@@ -95,6 +96,7 @@
                     {% endfor %}
                 </tbody>
             </table>
+            {% if can_edit %}
             <div class="table-actions-completed">
                 <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('edit-table-{{ table.table_number }}').style.display='block'; this.parentElement.style.display='none';">
                     ✏️ Ergebnis bearbeiten
@@ -103,9 +105,11 @@
                     <button type="submit" class="btn btn-sm btn-danger">Zurücksetzen</button>
                 </form>
             </div>
+            {% endif %}
         </div>
         {% endif %}
 
+        {% if can_edit %}
         <div id="edit-table-{{ table.table_number }}" class="table-result-form-wrapper" style="{% if table.is_completed %}display: none;{% endif %}">
             <h4>{% if table.is_completed %}Ergebnis korrigieren{% else %}Ergebnis erfassen{% endif %}:</h4>
             <form action="{{ url_for('main.submit_table_result', t_id=tournament.id, round_num=round_num, table_num=table.table_number) }}" method="POST">
@@ -158,13 +162,20 @@
                 </div>
             </form>
         </div>
+        {% elif not table.is_completed %}
+        <p class="text-muted">Noch kein Ergebnis eingetragen.</p>
+        {% endif %}
     </div>
     {% endfor %}
 </div>
 {% else %}
 <div class="card empty-state">
     <h3>Noch keine Tische eingeteilt</h3>
-    <p>Registriere zuerst die Spieler unter <a href="{{ url_for('main.players', t_id=tournament.id) }}">Spieler</a> und generiere anschließend die Tischverteilung.</p>
+    {% if can_edit %}
+        <p>Registriere zuerst die Spieler unter <a href="{{ url_for('main.players', t_id=tournament.id) }}">Spieler</a> und generiere anschließend die Tischverteilung.</p>
+    {% else %}
+        <p>Für dieses Turnier wurde noch keine Tischverteilung erstellt.</p>
+    {% endif %}
 </div>
 {% endif %}
 

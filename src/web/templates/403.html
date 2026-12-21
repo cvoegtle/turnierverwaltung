@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}403 – Schreibgeschützt{% endblock %}
+
+{% block content %}
+<div class="card card-narrow empty-state" style="margin-top: 2rem;">
+    <h1 style="margin-bottom: 0.75rem;">🔒 403 – Schreibgeschützt</h1>
+    <p style="margin-bottom: 1.5rem;">
+        {% if error and error.description %}
+            {{ error.description }}
+        {% else %}
+            Dieses Turnier ist schreibgeschützt. Bitte entsperre es zuerst mit dem Passwort.
+        {% endif %}
+    </p>
+    <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+        {% if tournament is defined and tournament %}
+            {% if tournament.has_password %}
+                <button type="button" class="btn btn-primary" onclick="openUnlockModal();">🔓 Entsperren</button>
+            {% elif admin_reset_enabled %}
+                <button type="button" class="btn btn-primary" onclick="openUnlockModal();">🔑 Admin-Reset</button>
+            {% endif %}
+            {% if tournament.has_all_games() %}
+                <a href="{{ url_for('main.tournament_dashboard', t_id=tournament.id) }}" class="btn btn-outline">Zurück zum Turnier</a>
+            {% else %}
+                <a href="{{ url_for('main.games', t_id=tournament.id) }}" class="btn btn-outline">Zurück zum Turnier</a>
+            {% endif %}
+        {% endif %}
+        <a href="{{ url_for('main.index') }}" class="btn btn-outline">Zur Turnierübersicht</a>
+    </div>
+</div>
+{% endblock %}

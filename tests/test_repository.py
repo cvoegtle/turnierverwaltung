@@ -127,3 +127,51 @@ def test_datastore_repository_mocked():
         # Delete
         repo.delete("t123")
         assert mock_client.delete.called
+
+
+def test_password_hash_persisted_in_all_repositories(tmp_path):
+    import json
+
+    t = Tournament(name="Passwort-Turnier", date="2026-12-20")
+    t.set_password("geheim123", "geheim123")
+    expected_hash = t.password_hash
+
+    # InMemory
+    mem_repo = InMemoryTournamentRepository()
+    mem_repo.save(t)
+    mem_loaded = mem_repo.get(t.id)
+    assert mem_loaded is not None
+    assert mem_loaded.password_hash == expected_hash
+    assert mem_loaded.verify_password("geheim123") is True
+
+    # JsonFile
+    json_path = str(tmp_path / "tournaments_pw.json")
+    file_repo = JsonFileTournamentRepository(file_path=json_path)
+    file_repo.save(t)
+    with open(json_path, "r", encoding="utf-8") as f:
+        raw_text = f.read()
+    assert "geheim123" not in raw_text
+    assert expected_hash in raw_text
+    file_loaded = JsonFileTournamentRepository(file_path=json_path).get(t.id)
+    assert file_loaded is not None
+    assert file_loaded.password_hash == expected_hash
+    assert file_loaded.verify_password("geheim123") is True
+
+    # Datastore (mocked)
+    with patch("src.persistence.datastore_repo.datastore.Client") as mock_client_cls:
+        mock_client = MagicMock()
+        mock_client_cls.return_value = mock_client
+
+        ds_repo = DatastoreTournamentRepository(project_id="test-proj")
+        ds_repo.save(t)
+        saved_entity = mock_client.put.call_args[0][0]
+        saved_json = json.loads(saved_entity["data"])
+        assert saved_json["password_hash"] == expected_hash
+        assert "geheim123" not in saved_entity["data"]
+
+        mock_client.get.return_value = {"data": saved_entity["data"]}
+        ds_loaded = ds_repo.get(t.id)
+        assert ds_loaded is not None
+        assert ds_loaded.password_hash == expected_hash
+        assert ds_loaded.verify_password("geheim123") is True
+

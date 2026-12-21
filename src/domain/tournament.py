@@ -8,6 +8,12 @@ from src.domain.game import Game
 from src.domain.player import Player
 from src.domain.scoring import build_table_placements
 from src.domain.seating import SeatingOptimizer
+from src.domain.security import (
+    hash_password,
+    password_fingerprint as compute_password_fingerprint,
+    validate_password,
+    verify_password as verify_password_hash,
+)
 from src.domain.table import Table
 
 
@@ -46,6 +52,25 @@ class Tournament:
         }
     )
     rounds: Dict[int, List[Table]] = field(default_factory=dict)
+    password_hash: Optional[str] = None
+
+    @property
+    def has_password(self) -> bool:
+        """Returns True if a password hash is configured for this tournament."""
+        return bool(self.password_hash)
+
+    def set_password(self, password: str, confirm_password: Optional[str] = None) -> None:
+        """Validates and stores a new password as a scrypt hash."""
+        validate_password(password, confirm_password)
+        self.password_hash = hash_password(password)
+
+    def verify_password(self, candidate: str) -> bool:
+        """Checks whether candidate matches the stored password hash."""
+        return verify_password_hash(self.password_hash, candidate)
+
+    def password_fingerprint(self) -> str:
+        """Returns a short fingerprint of the stored password hash for session binding."""
+        return compute_password_fingerprint(self.password_hash)
 
     @property
     def formatted_date(self) -> str:
@@ -300,8 +325,8 @@ class Tournament:
         return "\n".join(lines) + "\n"
 
     # Serialization
-    def to_dict(self) -> Dict[str, Any]:
-        return {
+    def to_dict(self, include_secrets: bool = False) -> Dict[str, Any]:
+        data: Dict[str, Any] = {
             "id": self.id,
             "name": self.name,
             "date": self.date,
@@ -314,9 +339,13 @@ class Tournament:
                 for r_num, tables in self.rounds.items()
             },
         }
+        if include_secrets and self.password_hash:
+            data["password_hash"] = self.password_hash
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> Tournament:
+        raw_hash = data.get("password_hash")
         tournament = cls(
             id=str(data.get("id", uuid.uuid4().hex[:8])),
             name=str(data.get("name", "Spieleclub Paderborn Turnier")),
@@ -324,6 +353,7 @@ class Tournament:
             created_at=str(
                 data.get("created_at", datetime.datetime.now(datetime.timezone.utc).isoformat())
             ),
+            password_hash=str(raw_hash) if raw_hash else None,
         )
 
         # Load players

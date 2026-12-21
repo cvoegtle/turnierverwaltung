@@ -40,7 +40,7 @@ class JsonFileTournamentRepository(TournamentRepository):
 
     def _save_data(self, tournaments: Dict[str, Tournament]) -> None:
         self._ensure_dir()
-        raw_dict = {t_id: t.to_dict() for t_id, t in tournaments.items()}
+        raw_dict = {t_id: t.to_dict(include_secrets=True) for t_id, t in tournaments.items()}
         tmp_file = f"{self.file_path}.tmp"
         with open(tmp_file, "w", encoding="utf-8") as f:
             json.dump(raw_dict, f, indent=2, ensure_ascii=False)
