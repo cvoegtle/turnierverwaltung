@@ -12,12 +12,14 @@
                 📅 Termin: <strong>{{ tournament.formatted_date }}</strong> &nbsp;&nbsp;
             {% endif %}
             {% if can_edit %}
-            <button type="button" class="btn-link" onclick="document.getElementById('edit-tournament-box').style.display = document.getElementById('edit-tournament-box').style.display === 'none' ? 'block' : 'none';">
-                ✏️ Daten bearbeiten
-            </button>
-            <button type="button" class="btn-link" onclick="document.getElementById('change-password-box').style.display = document.getElementById('change-password-box').style.display === 'none' ? 'block' : 'none';">
-                🔑 Passwort ändern
-            </button>
+            <span class="subtitle-actions">
+                <button type="button" class="btn-link" onclick="document.getElementById('edit-tournament-box').style.display = document.getElementById('edit-tournament-box').style.display === 'none' ? 'block' : 'none';">
+                    ✏️ Daten bearbeiten
+                </button>
+                <button type="button" class="btn-link" onclick="document.getElementById('change-password-box').style.display = document.getElementById('change-password-box').style.display === 'none' ? 'block' : 'none';">
+                    🔑 Passwort ändern
+                </button>
+            </span>
             {% endif %}
         </p>
     </div>
@@ -44,7 +46,7 @@
             <label for="edit_date">Termin / Datum</label>
             <input type="date" id="edit_date" name="date" value="{{ tournament.date }}" class="form-input">
         </div>
-        <div style="display: flex; gap: 0.5rem; align-items: flex-end; margin-bottom: 1.25rem;">
+        <div class="inline-edit-actions">
             <button type="submit" class="btn btn-primary btn-sm">Speichern</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('edit-tournament-box').style.display='none';">Abbrechen</button>
         </div>
@@ -69,7 +71,7 @@
                 <input type="password" id="new_password_confirm" name="new_password_confirm" class="form-input" minlength="4" autocomplete="new-password" required>
             </div>
         </div>
-        <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <div class="inline-edit-actions inline-edit-actions-bottom">
             <button type="submit" class="btn btn-primary btn-sm">Passwort speichern</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('change-password-box').style.display='none';">Abbrechen</button>
         </div>

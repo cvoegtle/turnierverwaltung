@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{% block title %}Turnierverwaltung{% endblock %} – Spieleclub Paderborn</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     {% block head %}{% endblock %}
@@ -11,48 +11,97 @@
     <header class="app-header">
         <div class="header-container">
             <a href="{{ url_for('main.index') }}" class="brand">
-                <span class="brand-icon">🎲</span>
+                <span class="brand-icon" aria-hidden="true">🎲</span>
                 <span class="brand-name">Turnierverwaltung</span>
             </a>
-            <nav class="main-nav">
-                {% if tournament is defined and tournament %}
-                    <span class="active-tournament-chip" title="Aktives Turnier">
-                        {{ tournament.name }}{% if tournament.date %} ({{ tournament.formatted_date }}){% endif %}
-                    </span>
-                    {% if tournament.has_all_games() %}
-                        <a href="{{ url_for('main.tournament_dashboard', t_id=tournament.id) }}" class="nav-link {% if request.endpoint == 'main.tournament_dashboard' %}active{% endif %}">Übersicht</a>
-                        <a href="{{ url_for('main.players', t_id=tournament.id) }}" class="nav-link {% if request.endpoint == 'main.players' %}active{% endif %}">Spieler</a>
-                        <a href="{{ url_for('main.games', t_id=tournament.id) }}" class="nav-link {% if request.endpoint == 'main.games' %}active{% endif %}">Spiele</a>
-                        <div class="nav-dropdown">
-                            <span class="nav-link {% if request.endpoint == 'main.round_detail' %}active{% endif %}">Runden&nbsp;▾</span>
-                            <div class="dropdown-content">
-                                <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=1) }}">{{ tournament.get_game(1).name or 'Runde 1' }}</a>
-                                <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=2) }}">{{ tournament.get_game(2).name or 'Runde 2' }}</a>
-                                <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=3) }}">{{ tournament.get_game(3).name or 'Runde 3' }}</a>
-                                <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=4) }}">{{ tournament.get_game(4).name or 'Runde 4' }}</a>
-                            </div>
-                        </div>
-                        <a href="{{ url_for('main.standings', t_id=tournament.id) }}" class="nav-link standings-link {% if request.endpoint == 'main.standings' %}active{% endif %}">🏆&nbsp;Rangliste</a>
-                    {% else %}
-                        <a href="{{ url_for('main.games', t_id=tournament.id) }}" class="nav-link active">🎮&nbsp;Spiele erfassen (Pflicht)</a>
+            <nav class="main-nav" aria-label="Hauptnavigation">
+                <button
+                    type="button"
+                    class="menu-button"
+                    popovertarget="site-menu"
+                    popovertargetaction="toggle"
+                    aria-controls="site-menu"
+                    aria-expanded="false"
+                >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                    <span>Menü</span>
+                </button>
+                <ul id="site-menu" class="site-menu" popover="auto">
+                    {% if tournament is defined and tournament %}
+                        <li class="nav-chip-item">
+                            <span class="active-tournament-chip" title="Aktives Turnier">
+                                {{ tournament.name }}{% if tournament.date %} ({{ tournament.formatted_date }}){% endif %}
+                            </span>
+                        </li>
+                        {% if tournament.has_all_games() %}
+                            <li>
+                                <a href="{{ url_for('main.tournament_dashboard', t_id=tournament.id) }}" class="nav-link {% if request.endpoint == 'main.tournament_dashboard' %}active{% endif %}"{% if request.endpoint == 'main.tournament_dashboard' %} aria-current="page"{% endif %}>Übersicht</a>
+                            </li>
+                            <li>
+                                <a href="{{ url_for('main.players', t_id=tournament.id) }}" class="nav-link {% if request.endpoint == 'main.players' %}active{% endif %}"{% if request.endpoint == 'main.players' %} aria-current="page"{% endif %}>Spieler</a>
+                            </li>
+                            <li>
+                                <a href="{{ url_for('main.games', t_id=tournament.id) }}" class="nav-link {% if request.endpoint == 'main.games' %}active{% endif %}"{% if request.endpoint == 'main.games' %} aria-current="page"{% endif %}>Spiele</a>
+                            </li>
+                            <li class="nav-dropdown">
+                                <button
+                                    type="button"
+                                    class="nav-link dropdown-trigger {% if request.endpoint == 'main.round_detail' %}active{% endif %}"
+                                    aria-expanded="false"
+                                    aria-controls="rounds-submenu"
+                                    popovertarget="rounds-submenu"
+                                >
+                                    <span>Runden</span>
+                                    <svg class="dropdown-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </button>
+                                <ul id="rounds-submenu" class="dropdown-content">
+                                    {% for r_num in (1, 2, 3, 4) %}
+                                    <li>
+                                        <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=r_num) }}"
+                                           {% if request.endpoint == 'main.round_detail' and round_num is defined and round_num == r_num %}class="active" aria-current="page"{% endif %}>
+                                            {{ tournament.get_game(r_num).name or ('Runde ' ~ r_num) }}
+                                        </a>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            </li>
+                            <li>
+                                <a href="{{ url_for('main.standings', t_id=tournament.id) }}" class="nav-link standings-link {% if request.endpoint == 'main.standings' %}active{% endif %}"{% if request.endpoint == 'main.standings' %} aria-current="page"{% endif %}>🏆&nbsp;Rangliste</a>
+                            </li>
+                        {% else %}
+                            <li>
+                                <a href="{{ url_for('main.games', t_id=tournament.id) }}" class="nav-link active"{% if request.endpoint == 'main.games' %} aria-current="page"{% endif %}>🎮&nbsp;Spiele erfassen (Pflicht)</a>
+                            </li>
+                        {% endif %}
+                        <li class="nav-auth-item">
+                            {% if is_unlocked(tournament) %}
+                                <form action="{{ url_for('main.lock_tournament', t_id=tournament.id) }}" method="POST" class="nav-auth-form">
+                                    <input type="hidden" name="next" value="{{ request.path }}">
+                                    <button type="submit" class="nav-auth-btn unlocked" title="Bearbeitungsmodus beenden">🔓&nbsp;Sperren</button>
+                                </form>
+                            {% elif tournament.has_password %}
+                                <button type="button" class="nav-auth-btn locked" onclick="openUnlockModal();" title="Mit Passwort entsperren">🔒&nbsp;Entsperren</button>
+                            {% elif admin_reset_enabled %}
+                                <button type="button" class="nav-auth-btn locked" onclick="openUnlockModal();" title="Passwort als Admin festlegen">🔑&nbsp;Admin-Reset</button>
+                            {% else %}
+                                <span class="nav-auth-badge readonly" title="Bestehendes Turnier ohne Passwort">🔒&nbsp;Schreibgeschützt</span>
+                            {% endif %}
+                        </li>
                     {% endif %}
-                    {% if is_unlocked(tournament) %}
-                        <form action="{{ url_for('main.lock_tournament', t_id=tournament.id) }}" method="POST" class="nav-auth-form">
-                            <input type="hidden" name="next" value="{{ request.path }}">
-                            <button type="submit" class="nav-auth-btn unlocked" title="Bearbeitungsmodus beenden">🔓&nbsp;Sperren</button>
-                        </form>
-                    {% elif tournament.has_password %}
-                        <button type="button" class="nav-auth-btn locked" onclick="openUnlockModal();" title="Mit Passwort entsperren">🔒&nbsp;Entsperren</button>
-                    {% elif admin_reset_enabled %}
-                        <button type="button" class="nav-auth-btn locked" onclick="openUnlockModal();" title="Passwort als Admin festlegen">🔑&nbsp;Admin-Reset</button>
-                    {% else %}
-                        <span class="nav-auth-badge readonly" title="Bestehendes Turnier ohne Passwort">🔒&nbsp;Schreibgeschützt</span>
-                    {% endif %}
-                {% endif %}
-                <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}">📁&nbsp;Alle&nbsp;Turniere</a>
+                    <li>
+                        <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>📁&nbsp;Alle&nbsp;Turniere</a>
+                    </li>
+                </ul>
             </nav>
         </div>
     </header>
+    <script src="{{ url_for('static', filename='js/nav.js') }}"></script>
 
     <main class="main-content">
         <div class="container">
@@ -182,6 +231,10 @@
     </dialog>
     <script>
     function openUnlockModal() {
+        const siteMenu = document.getElementById('site-menu');
+        if (siteMenu && siteMenu.hasAttribute('popover') && typeof siteMenu.hidePopover === 'function') {
+            try { if (siteMenu.matches(':popover-open')) siteMenu.hidePopover(); } catch (_) {}
+        }
         const dialog = document.getElementById('unlock-modal');
         if (!dialog) return;
         if (typeof dialog.showModal === 'function') {

@@ -36,7 +36,7 @@
 
 <div class="card standings-card">
     {% if standings %}
-    <div class="table-responsive">
+    <div tabindex="0" role="region" aria-label="Gesamtrangliste {{ tournament.name }}" class="table-responsive table-wrapper-container">
         <table class="data-table standings-table">
             <thead>
                 <tr>
@@ -64,44 +64,44 @@
                 {% for entry in standings %}
                 {% set p = entry.player %}
                 <tr class="{% if entry.rank == 1 %}rank-first{% elif entry.rank == 2 %}rank-second{% elif entry.rank == 3 %}rank-third{% endif %}">
-                    <td style="text-align: center;">
+                    <td class="col-rank" style="text-align: center;">
                         <span class="rank-pill rank-{{ entry.rank }}">
                             {% if entry.rank == 1 %}🥇 1{% elif entry.rank == 2 %}🥈 2{% elif entry.rank == 3 %}🥉 3{% else %}{{ entry.rank }}{% endif %}
                         </span>
                     </td>
-                    <td><span class="badge-number">#{{ p.number }}</span></td>
-                    <td class="player-name-cell">
+                    <td class="col-number"><span class="badge-number">#{{ p.number }}</span></td>
+                    <td class="player-name-cell col-name">
                         <strong>{{ p.name }}</strong>
                     </td>
-                    <td class="score-cell">
+                    <td class="score-cell col-round" data-label="{{ tournament.get_game(1).name or 'Runde 1' }}">
                         {% if p.get_score(1) is not none %}
                             {{ p.get_score(1)|german_number }}
                         {% else %}
                             <span class="text-muted">–</span>
                         {% endif %}
                     </td>
-                    <td class="score-cell">
+                    <td class="score-cell col-round" data-label="{{ tournament.get_game(2).name or 'Runde 2' }}">
                         {% if p.get_score(2) is not none %}
                             {{ p.get_score(2)|german_number }}
                         {% else %}
                             <span class="text-muted">–</span>
                         {% endif %}
                     </td>
-                    <td class="score-cell">
+                    <td class="score-cell col-round" data-label="{{ tournament.get_game(3).name or 'Runde 3' }}">
                         {% if p.get_score(3) is not none %}
                             {{ p.get_score(3)|german_number }}
                         {% else %}
                             <span class="text-muted">–</span>
                         {% endif %}
                     </td>
-                    <td class="score-cell">
+                    <td class="score-cell col-round" data-label="{{ tournament.get_game(4).name or 'Runde 4' }}">
                         {% if p.get_score(4) is not none %}
                             {{ p.get_score(4)|german_number }}
                         {% else %}
                             <span class="text-muted">–</span>
                         {% endif %}
                     </td>
-                    <td class="score-cell total-score-cell">
+                    <td class="score-cell total-score-cell col-total" data-label="Gesamt">
                         <strong>{{ p.total_score|german_number }}</strong>
                     </td>
                 </tr>

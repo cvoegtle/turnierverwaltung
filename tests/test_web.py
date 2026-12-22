@@ -535,3 +535,72 @@ def test_game_recording_mandatory_and_validation(client):
     assert client.get(f"/tournaments/{t.id}").status_code == 200
     assert client.get(f"/tournaments/{t.id}/players").status_code == 200
 
+
+def test_mobile_view_markup_and_assets(client):
+    # Static nav script is served
+    js_resp = client.get("/static/js/nav.js")
+    assert js_resp.status_code == 200
+    assert "updateNavLayout" in js_resp.get_data(as_text=True)
+
+    # Create and configure a tournament with players and seating
+    client.post(
+        "/tournaments/new",
+        data={
+            "name": "Mobil-Cup 2026",
+            "date": "2026-12-22",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
+    )
+    repo = client.application.extensions["repository"]
+    t = repo.list_all()[0]
+    client.post(
+        f"/tournaments/{t.id}/games",
+        data={
+            "game_1": "Catan",
+            "game_2": "Carcassonne",
+            "game_3": "Azul",
+            "game_4": "Wingspan",
+        },
+    )
+    for i in range(1, 5):
+        client.post(
+            f"/tournaments/{t.id}/players/add",
+            data={"number": str(i), "name": f"Spieler {i}"},
+        )
+    client.post(f"/tournaments/{t.id}/rounds/generate")
+
+    # Overview has viewport-fit=cover and single adaptive popover nav
+    index_html = client.get("/").get_data(as_text=True)
+    assert "viewport-fit=cover" in index_html
+    assert 'aria-label="Hauptnavigation"' in index_html
+    assert 'popovertarget="site-menu"' in index_html
+    assert 'id="site-menu" class="site-menu" popover="auto"' in index_html
+    assert 'aria-current="page"' in index_html
+    assert "/static/js/nav.js" in index_html
+
+    # Players table has accessible scroll region and data-label attributes
+    players_html = client.get(f"/tournaments/{t.id}/players").get_data(as_text=True)
+    assert 'role="region"' in players_html
+    assert 'tabindex="0"' in players_html
+    assert 'data-label="Catan"' in players_html
+    assert 'data-label="Punkte bisher"' in players_html
+    assert 'min-width: 260px;' not in players_html
+
+    # Standings table has accessible scroll region and data-label attributes
+    standings_html = client.get(f"/tournaments/{t.id}/standings").get_data(as_text=True)
+    assert 'role="region"' in standings_html
+    assert 'data-label="Wingspan"' in standings_html
+    assert 'data-label="Gesamt"' in standings_html
+    assert 'aria-current="page"' in standings_html
+
+    # Round detail marks active round in nav submenu & tabs and labels form cells
+    round_html = client.get(f"/tournaments/{t.id}/rounds/2").get_data(as_text=True)
+    assert 'id="rounds-submenu"' in round_html
+    assert 'aria-controls="rounds-submenu"' in round_html
+    assert 'aria-label="Rundenauswahl"' in round_html
+    assert 'aria-current="page"' in round_html
+    assert 'data-label="Platz (Rang)"' in round_html
+    assert 'data-label="Spielpunkte (opt.)"' in round_html
+
+

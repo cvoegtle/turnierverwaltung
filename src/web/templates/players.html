@@ -105,14 +105,14 @@
 {% endif %}
 
 <div class="card">
-    <h2>Registrierte Spieler ({{ players | length }})</h2>
+    <h2 id="players-table-heading">Registrierte Spieler ({{ players | length }})</h2>
     {% if players %}
-        <div class="table-responsive">
-            <table class="data-table">
+        <div tabindex="0" role="region" aria-labelledby="players-table-heading" class="table-responsive table-wrapper-container">
+            <table class="data-table players-table">
                 <thead>
                     <tr>
                         <th style="width: 60px;">Nr.</th>
-                        <th style="min-width: 260px;">Name</th>
+                        <th class="col-name-header">Name</th>
                         {% for r_num in (1, 2, 3, 4) %}
                         <th style="text-align: center; width: 120px;">{{ tournament.get_game(r_num).name or ('Runde ' ~ r_num) }}</th>
                         {% endfor %}
@@ -125,8 +125,8 @@
                 <tbody>
                     {% for p in players %}
                     <tr>
-                        <td><span class="badge-number">#{{ p.number }}</span></td>
-                        <td style="min-width: 260px;">
+                        <td class="col-number"><span class="badge-number">#{{ p.number }}</span></td>
+                        <td class="col-name">
                             {% if not can_modify_players %}
                                 <strong>{{ p.name }}</strong>
                             {% else %}
@@ -134,7 +134,7 @@
                                 {% if wizard %}<input type="hidden" name="wizard" value="1">{% endif %}
                                 <input type="text" name="name" value="{{ p.name }}" class="form-input-sm" required>
                                 <button type="submit" class="btn-icon-cloud" title="In der Cloud speichern" aria-label="In der Cloud speichern">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
                                         <path d="M12 12v9"></path>
                                         <path d="m16 16-4-4-4 4"></path>
@@ -145,7 +145,7 @@
                         </td>
                         {% for r_num in (1, 2, 3, 4) %}
                         {% set p_table = tournament.get_player_table(p.number, r_num) %}
-                        <td style="text-align: center; white-space: nowrap;">
+                        <td class="col-round" data-label="{{ tournament.get_game(r_num).name or ('Runde ' ~ r_num) }}" style="text-align: center; white-space: nowrap;">
                             {% if p_table %}
                                 <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=r_num) }}#table-{{ p_table.table_number }}" class="badge-number" style="text-decoration: none;">Tisch {{ p_table.table_label }}</a>
                             {% else %}
@@ -153,13 +153,13 @@
                             {% endif %}
                         </td>
                         {% endfor %}
-                        <td style="text-align: right; white-space: nowrap;"><strong>{{ p.total_score|german_number }}</strong> Pkt.</td>
+                        <td class="col-points" data-label="Punkte bisher" style="text-align: right; white-space: nowrap;"><strong>{{ p.total_score|german_number }}</strong> Pkt.</td>
                         {% if can_modify_players %}
-                        <td style="text-align: right;">
+                        <td class="col-actions" style="text-align: right;">
                             <form action="{{ url_for('main.delete_player', t_id=tournament.id, number=p.number) }}" method="POST" style="display: inline;" onsubmit="return confirm('Spieler #{{ p.number }} wirklich löschen?');">
                                 {% if wizard %}<input type="hidden" name="wizard" value="1">{% endif %}
                                 <button type="submit" class="btn-icon-delete" title="Spieler #{{ p.number }} ({{ p.name }}) löschen" aria-label="Spieler löschen">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <polyline points="3 6 5 6 21 6"></polyline>
                                         <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                                         <line x1="10" y1="11" x2="10" y2="17"></line>
