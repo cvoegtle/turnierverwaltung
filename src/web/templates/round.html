@@ -86,7 +86,7 @@
             <table class="table-mini result-view-table">
                 <thead>
                     <tr>
-                        <th>Rang</th>
+                        <th>Platz</th>
                         <th>Spieler</th>
                         <th>Punkte</th>
                     </tr>
@@ -127,7 +127,7 @@
                     <thead>
                         <tr>
                             <th>Spieler</th>
-                            <th class="entry-rank-col">Platz (Rang)</th>
+                            <th class="entry-rank-col">Platz</th>
                             <th class="entry-score-col">Spielpunkte (opt.)</th>
                         </tr>
                     </thead>
@@ -142,9 +142,9 @@
                                 {% if is_me %}<span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
                                 <span class="text-muted">(Pos {{ seat.position }})</span>
                             </td>
-                            <td class="entry-rank-cell" data-label="Platz (Rang)">
+                            <td class="entry-rank-cell" data-label="Platz">
                                 <select name="rank_{{ seat.player_number }}" class="form-input-sm" required>
-                                    <option value="">– Rang –</option>
+                                    <option value="">– Platz –</option>
                                     {% for rk in range(1, table.capacity + 1) %}
                                     <option value="{{ rk }}" {% if prev_res and prev_res.rank == rk %}selected{% endif %}>
                                         Platz {{ rk }}

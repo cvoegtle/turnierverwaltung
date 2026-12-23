@@ -144,10 +144,10 @@
 
     <div class="stat-card">
         <div class="stat-icon">🪑</div>
-        {% if tournament.rounds and tournament.rounds.get(1) %}
-            {% set round1_tables = tournament.rounds.get(1) %}
-            {% set t4 = round1_tables | selectattr("capacity", "equalto", 4) | list | length %}
-            {% set t3 = round1_tables | selectattr("capacity", "equalto", 3) | list | length %}
+        {% set round1_tables = (tournament.rounds.get(1) or []) if tournament.rounds else [] %}
+        {% set t4 = round1_tables | selectattr("capacity", "equalto", 4) | list | length %}
+        {% set t3 = round1_tables | selectattr("capacity", "equalto", 3) | list | length %}
+        {% if round1_tables %}
             <div class="stat-value">{{ round1_tables | length }} Tische</div>
             <div class="stat-label">
                 {% if t4 > 0 %}{{ t4 }} Vierertisch{% if t4 > 1 %}e{% endif %}{% endif %}
@@ -158,13 +158,16 @@
             <div class="stat-value">–</div>
             <div class="stat-label">Noch nicht eingeteilt</div>
         {% endif %}
-        <div class="stat-footer">
-            {% if player_count < 6 and player_count not in (3, 4) %}
+        {% set only_four_tables = (t4 > 0 and t3 == 0) if round1_tables else (player_count > 0 and player_count % 4 == 0) %}
+        {% if player_count < 6 and player_count not in (3, 4) %}
+            <div class="stat-footer">
                 <span class="text-muted">Min. 6 Spieler empfohlen</span>
-            {% else %}
+            </div>
+        {% elif only_four_tables %}
+            <div class="stat-footer">
                 <span class="text-success">Optimale Tischgröße</span>
-            {% endif %}
-        </div>
+            </div>
+        {% endif %}
     </div>
 </div>
 

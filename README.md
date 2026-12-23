@@ -23,7 +23,7 @@ Entwickelt mit **Python**, **Flask**, **Google Cloud Datastore** und bereit für
 
 ### Turnierwertung
 - Die Punkte aller 4 Runden werden addiert.
-- **Kein Tie-Breaker**: Spieler mit gleicher Gesamtpunktzahl teilen sich den jeweiligen Rang.
+- **Kein Tie-Breaker**: Spieler mit gleicher Gesamtpunktzahl teilen sich den jeweiligen Platz.
 
 ---
 

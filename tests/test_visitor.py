@@ -170,6 +170,10 @@ def test_my_tables_page_states_and_guards(app_and_repo):
     assert "Jürgen Müller" in my_html
     assert f"#{juergen.number}" in my_html
     assert "Platz 1" in my_html
+    assert "Aktueller Platz" in my_html
+    assert "Aktueller Rang" not in my_html
+    assert "<th>Platz</th>" in my_html
+    assert "<th>Rang</th>" not in my_html
     assert "5,00" in my_html
     assert "my-tables-link" in my_html
     assert "seat-chip-highlight" in my_html
@@ -233,7 +237,8 @@ def test_cross_view_highlighting_with_and_without_cookie(app_and_repo):
     # 1. All tournaments overview
     ov_html = editor.get("/").get_data(as_text=True)
     assert "tournament-card-visitor" in ov_html
-    assert "Du spielst mit" in ov_html
+    assert f"👤 #{juergen.number}</span>" in ov_html
+    assert "👤 Du spielst mit" not in ov_html
     assert f"/tournaments/{t.id}/my-tables" in ov_html
 
     # 2. Tournament dashboard

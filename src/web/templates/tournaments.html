@@ -46,7 +46,7 @@
                                 <span class="lock-status locked">🔒 Schreibgeschützt</span>
                             {% endif %}
                             {% if t_visitor_players %}
-                                <span class="badge-visitor-inline">👤 Du spielst mit ({% for vp in t_visitor_players %}#{{ vp.number }}{% if not loop.last %}, {% endif %}{% endfor %})</span>
+                                <span class="badge-visitor-inline" title="Du spielst mit">👤 {% for vp in t_visitor_players %}#{{ vp.number }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
                             {% endif %}
                             {% if not t.has_all_games() %}
                                 <span style="color: #d97706; font-weight: 600;">⚠️ Spiele unvollständig</span>

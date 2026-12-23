@@ -316,6 +316,8 @@ def test_complete_tournament_flow(client):
     assert wiki_resp.mimetype == "text/plain"
     wiki_text = wiki_resp.get_data(as_text=True)
     assert '{| class="wikitable sortable"' in wiki_text
+    assert "! Platz !!" in wiki_text
+    assert "! Rang !!" not in wiki_text
     assert "Gesamtpunkte" in wiki_text
     assert "4,00" in wiki_text
     assert "|}" in wiki_text
@@ -592,6 +594,8 @@ def test_mobile_view_markup_and_assets(client):
     assert 'role="region"' in standings_html
     assert 'data-label="Wingspan"' in standings_html
     assert 'data-label="Gesamt"' in standings_html
+    assert '>Platz</th>' in standings_html
+    assert '>Rang</th>' not in standings_html
     assert 'aria-current="page"' in standings_html
 
     # Round detail marks active round in nav submenu & tabs and labels form cells
@@ -600,7 +604,10 @@ def test_mobile_view_markup_and_assets(client):
     assert 'aria-controls="rounds-submenu"' in round_html
     assert 'aria-label="Rundenauswahl"' in round_html
     assert 'aria-current="page"' in round_html
-    assert 'data-label="Platz (Rang)"' in round_html
+    assert 'data-label="Platz"' in round_html
+    assert 'Platz (Rang)' not in round_html
+    assert '– Platz –' in round_html
+    assert '– Rang –' not in round_html
     assert 'data-label="Spielpunkte (opt.)"' in round_html
 
 
@@ -781,5 +788,58 @@ def test_table_result_inconsistency_warnings(client):
     assert "alert-danger" in html
     assert "Ungültige Spielpunkte" in html
     assert repo.get(t.id).rounds[1][0].is_completed is False
+
+
+def test_dashboard_optimal_table_size_only_for_four_player_tables(client):
+    repo = client.application.extensions["repository"]
+
+    def make_dashboard_html(player_count: int, with_rounds: bool) -> str:
+        t = Tournament(
+            name=f"Turnier {player_count}p {with_rounds}",
+            date="2026-12-23",
+        )
+        t.set_all_games({1: "Spiel 1", 2: "Spiel 2", 3: "Spiel 3", 4: "Spiel 4"})
+        for i in range(1, player_count + 1):
+            t.add_player(i, f"Spieler {i}")
+        if with_rounds:
+            t.generate_seating_plan(seed=42, iterations=10)
+        repo.save(t)
+        resp = client.get(f"/tournaments/{t.id}")
+        assert resp.status_code == 200
+        return resp.get_data(as_text=True)
+
+    # 1. 0 and 5 players (no rounds): warning shown, no optimal message
+    for count in (0, 5):
+        html = make_dashboard_html(count, with_rounds=False)
+        assert "Min. 6 Spieler empfohlen" in html
+        assert "Optimale Tischgröße" not in html
+
+    # 2. 6 players (without and with generated rounds: two 3-player tables): neither message
+    for with_rounds in (False, True):
+        html = make_dashboard_html(6, with_rounds=with_rounds)
+        assert "Min. 6 Spieler empfohlen" not in html
+        assert "Optimale Tischgröße" not in html
+
+    # 3. 7 players (with generated rounds: one 4-player, one 3-player): neither message
+    html = make_dashboard_html(7, with_rounds=True)
+    assert "Min. 6 Spieler empfohlen" not in html
+    assert "Optimale Tischgröße" not in html
+
+    # 4. 8 players (without and with generated rounds: two 4-player tables): optimal shown
+    for with_rounds in (False, True):
+        html = make_dashboard_html(8, with_rounds=with_rounds)
+        assert "Optimale Tischgröße" in html
+        assert "Min. 6 Spieler empfohlen" not in html
+
+    # 5. 4 players (with generated rounds: one 4-player table): optimal shown
+    html = make_dashboard_html(4, with_rounds=True)
+    assert "Optimale Tischgröße" in html
+    assert "Min. 6 Spieler empfohlen" not in html
+
+    # 6. 3 players (with generated rounds: one 3-player table): neither message
+    html = make_dashboard_html(3, with_rounds=True)
+    assert "Min. 6 Spieler empfohlen" not in html
+    assert "Optimale Tischgröße" not in html
+
 
 

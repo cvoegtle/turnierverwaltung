@@ -351,7 +351,7 @@ class Tournament:
             '{| class="wikitable sortable"',
             f"|+ {caption}",
             "|-",
-            f"! Rang !! Nr. !! Name !! {r_headers[0]} !! {r_headers[1]} !! {r_headers[2]} !! {r_headers[3]} !! Gesamtpunkte",
+            f"! Platz !! Nr. !! Name !! {r_headers[0]} !! {r_headers[1]} !! {r_headers[2]} !! {r_headers[3]} !! Gesamtpunkte",
         ]
 
         def fmt_de(val: float) -> str:
