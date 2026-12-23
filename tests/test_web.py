@@ -604,3 +604,182 @@ def test_mobile_view_markup_and_assets(client):
     assert 'data-label="Spielpunkte (opt.)"' in round_html
 
 
+def test_table_result_inconsistency_warnings(client):
+    client.post(
+        "/tournaments/new",
+        data={
+            "name": "Konsistenz-Cup 2026",
+            "date": "2026-12-22",
+            "password": "geheim123",
+            "password_confirm": "geheim123",
+        },
+    )
+    repo = client.application.extensions["repository"]
+    t = repo.list_all()[0]
+    client.post(
+        f"/tournaments/{t.id}/games",
+        data={
+            "game_1": "Catan",
+            "game_2": "Carcassonne",
+            "game_3": "Azul",
+            "game_4": "Wingspan",
+        },
+    )
+    for i in range(1, 5):
+        client.post(
+            f"/tournaments/{t.id}/players/add",
+            data={"number": str(i), "name": f"Spieler {i}"},
+        )
+    client.post(f"/tournaments/{t.id}/rounds/generate")
+
+    t = repo.get(t.id)
+    p_nums = t.rounds[1][0].player_numbers
+    result_url = f"/tournaments/{t.id}/rounds/1/tables/1/result"
+
+    # 1. Consistent result with tiebreaker -> saved, no warning
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"score_{p_nums[0]}": "100",
+            f"rank_{p_nums[1]}": "2",
+            f"score_{p_nums[1]}": "100",
+            f"rank_{p_nums[2]}": "3",
+            f"score_{p_nums[2]}": "80",
+            f"rank_{p_nums[3]}": "4",
+            f"score_{p_nums[3]}": "60",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" not in html
+
+    # 2. Consistently ascending scores (low-score-wins game) -> saved, no warning
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"score_{p_nums[0]}": "10",
+            f"rank_{p_nums[1]}": "2",
+            f"score_{p_nums[1]}": "25",
+            f"rank_{p_nums[2]}": "3",
+            f"score_{p_nums[2]}": "40",
+            f"rank_{p_nums[3]}": "4",
+            f"score_{p_nums[3]}": "60",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" not in html
+
+    # 3. Inconsistent ranks (2, 2, 3, 4) -> still saved AND warning shown
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "2",
+            f"rank_{p_nums[1]}": "2",
+            f"rank_{p_nums[2]}": "3",
+            f"rank_{p_nums[3]}": "4",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" in html
+    assert "Hinweis (Tisch A):" in html
+    assert "erwartet: 1, 1, 3, 4" in html
+    assert repo.get(t.id).rounds[1][0].is_completed is True
+
+    # 4. Inconsistent ranks (1, 1, 2, 3) -> still saved AND warning shown
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"rank_{p_nums[1]}": "1",
+            f"rank_{p_nums[2]}": "2",
+            f"rank_{p_nums[3]}": "3",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" in html
+    assert "übersprungen" in html
+    assert "erwartet: 1, 1, 3, 4" in html
+
+    # 5. Inconsistent raw scores (partial + different on same rank + contradictory order)
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"score_{p_nums[0]}": "80",
+            f"rank_{p_nums[1]}": "1",
+            f"score_{p_nums[1]}": "120",
+            f"rank_{p_nums[2]}": "3",
+            f"score_{p_nums[2]}": "50",
+            f"rank_{p_nums[3]}": "4",
+            f"score_{p_nums[3]}": "",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "Unvollständige Spielpunkte: Nur für 3 von 4 Spielern" in html
+    assert "Auf Platz 1 wurden unterschiedliche Spielpunkte eingetragen (80, 120)" in html
+    # Also test contradictory order across distinct ranks
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"score_{p_nums[0]}": "80",
+            f"rank_{p_nums[1]}": "2",
+            f"score_{p_nums[1]}": "120",
+            f"rank_{p_nums[2]}": "3",
+            f"score_{p_nums[2]}": "50",
+            f"rank_{p_nums[3]}": "4",
+            f"score_{p_nums[3]}": "30",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "Reihenfolge der Spielpunkte widerspricht den vergebenen Plätzen" in html
+
+    # 6. Technically invalid inputs (rank=99 or score=nan) -> rejected with alert-danger, not saved
+    client.post(f"/tournaments/{t.id}/rounds/1/tables/1/clear")
+    assert repo.get(t.id).rounds[1][0].is_completed is False
+
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "99",
+            f"rank_{p_nums[1]}": "2",
+            f"rank_{p_nums[2]}": "3",
+            f"rank_{p_nums[3]}": "4",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-danger" in html
+    assert "Ungültige Platzierung" in html
+    assert repo.get(t.id).rounds[1][0].is_completed is False
+
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"score_{p_nums[0]}": "nan",
+            f"rank_{p_nums[1]}": "2",
+            f"rank_{p_nums[2]}": "3",
+            f"rank_{p_nums[3]}": "4",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-danger" in html
+    assert "Ungültige Spielpunkte" in html
+    assert repo.get(t.id).rounds[1][0].is_completed is False
+
+

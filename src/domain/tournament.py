@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.domain.game import Game
 from src.domain.player import Player
-from src.domain.scoring import build_table_placements
+from src.domain.scoring import build_table_placements, check_table_result_inconsistencies
 from src.domain.seating import SeatingOptimizer
 from src.domain.security import (
     hash_password,
@@ -213,11 +213,12 @@ class Tournament:
         round_num: int,
         table_num: int,
         placements_data: List[Tuple[int, int, Optional[float]]],
-    ) -> None:
+    ) -> List[str]:
         """Records table results.
 
         placements_data is a list of (player_number, rank, optional_raw_score).
         Calculates awarded tournament points and updates player total scores.
+        Returns a list of non-blocking consistency warning messages.
         """
         if round_num not in self.rounds:
             raise ValueError(f"Runde {round_num} wurde noch nicht eingeteilt.")
@@ -235,6 +236,7 @@ class Tournament:
             )
 
         placements = build_table_placements(table.capacity, placements_data)
+        warnings = check_table_result_inconsistencies(table.capacity, placements_data)
         table.results = placements
 
         # Update player scores
@@ -242,6 +244,8 @@ class Tournament:
             p = self.players.get(place.player_number)
             if p:
                 p.set_score(round_num, place.points_awarded)
+
+        return warnings
 
     def clear_table_result(self, round_num: int, table_num: int) -> None:
         if round_num not in self.rounds:

@@ -298,3 +298,44 @@ def test_security_verify_malformed_hashes():
     assert verify_password("scrypt:16384:8:1$zzzz$00", "secret") is False
     assert verify_password("scrypt:16384:8:1$00$", "secret") is False
 
+
+def test_record_table_result_returns_warnings_but_saves():
+    t = Tournament()
+    for i in range(1, 5):
+        t.add_player(i, f"Player {i}")
+    t.generate_seating_plan(seed=42, iterations=100)
+    table = t.rounds[1][0]
+    p_nums = table.player_numbers
+
+    # Consistent tiebreaker result -> no warnings
+    warnings_ok = t.record_table_result(
+        1,
+        table.table_number,
+        [
+            (p_nums[0], 1, 100.0),
+            (p_nums[1], 2, 100.0),
+            (p_nums[2], 3, 80.0),
+            (p_nums[3], 4, 60.0),
+        ],
+    )
+    assert warnings_ok == []
+    assert table.is_completed is True
+
+    # Inconsistent ranks and contradictory raw scores -> warnings returned, result still saved
+    warnings_bad = t.record_table_result(
+        1,
+        table.table_number,
+        [
+            (p_nums[0], 2, 80.0),
+            (p_nums[1], 2, 120.0),
+            (p_nums[2], 3, 100.0),
+            (p_nums[3], 4, 30.0),
+        ],
+    )
+    assert table.is_completed is True
+    assert t.get_player(p_nums[0]).scores[1] == 4.0
+    assert t.get_player(p_nums[1]).scores[1] == 4.0
+    assert any("erwartet: 1, 1, 3, 4" in w for w in warnings_bad)
+    assert any("unterschiedliche Spielpunkte" in w for w in warnings_bad)
+    assert any("Reihenfolge der Spielpunkte widerspricht" in w for w in warnings_bad)
+

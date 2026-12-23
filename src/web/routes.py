@@ -3,6 +3,7 @@
 from __future__ import annotations
 import datetime
 import json
+import math
 from typing import List, Optional, Tuple
 from flask import (
     Blueprint,
@@ -586,11 +587,15 @@ def submit_table_result(t_id: str, round_num: int, table_num: int):
 
             rank = int(rank_str)
             raw_score = float(score_str.replace(",", ".")) if score_str else None
+            if raw_score is not None and not math.isfinite(raw_score):
+                raise ValueError(f"Ungültige Spielpunkte für Spieler #{p_num}.")
             placements_data.append((p_num, rank, raw_score))
 
-        tournament.record_table_result(round_num, table_num, placements_data)
+        warnings = tournament.record_table_result(round_num, table_num, placements_data)
         repo.save(tournament)
         flash(f"Ergebnisse für Tisch {table.table_label} (Runde {round_num}) gespeichert.", "success")
+        for warning in warnings:
+            flash(f"Hinweis (Tisch {table.table_label}): {warning}", "warning")
     except (ValueError, TypeError) as e:
         flash(f"Fehler bei der Ergebniseingabe: {e}", "danger")
 
