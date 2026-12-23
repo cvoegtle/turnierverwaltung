@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Meine Tische – {{ tournament.name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>🪑 Meine Tische</h1>
+        <p class="subtitle">
+            Turnier: <strong>{{ tournament.name }}</strong>
+            {% if tournament.date %}
+                &nbsp;|&nbsp; 📅 Termin: {{ tournament.formatted_date }}
+            {% endif %}
+        </p>
+    </div>
+    <div class="action-buttons no-print">
+        <button type="button" class="btn btn-outline btn-sm" data-open-visitor-modal>
+            👤 Name ändern
+        </button>
+        <a href="{{ url_for('main.tournament_dashboard', t_id=tournament.id) }}" class="btn btn-outline btn-sm">
+            ← Zur Turnierübersicht
+        </a>
+    </div>
+</div>
+
+{% if player_schedules %}
+    {% for item in player_schedules %}
+    {% set vp = item.player %}
+    {% set standing = item.standing %}
+    <div class="card my-tables-summary">
+        <div class="my-tables-summary-main">
+            <div>
+                <div class="my-tables-player-title">
+                    <span class="badge-number badge-number-highlight">#{{ vp.number }}</span>
+                    <strong>{{ vp.name }}</strong>
+                    <span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>
+                </div>
+                <p class="subtitle">Deine Tischverteilung und Ergebnisse in diesem Turnier</p>
+            </div>
+            <div class="my-tables-stats">
+                {% if standing %}
+                <div class="my-tables-stat">
+                    <span class="my-tables-stat-label">Aktueller Rang</span>
+                    <span class="my-tables-stat-value">Platz {{ standing.rank }}</span>
+                </div>
+                {% endif %}
+                <div class="my-tables-stat">
+                    <span class="my-tables-stat-label">Gesamtpunkte</span>
+                    <span class="my-tables-stat-value">{{ vp.total_score|german_number }} Pkt.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="my-tables-grid">
+        {% for a in item.assignments %}
+        <div class="my-table-card {% if a.table and a.table.is_completed %}table-completed{% endif %}">
+            <div class="table-card-header">
+                <div>
+                    <span class="round-badge">Runde {{ a.round_number }}</span>
+                    <h3 class="my-table-game-name">{{ a.game_name or ('Runde ' ~ a.round_number) }}</h3>
+                </div>
+                <div>
+                    {% if a.table and a.table.is_completed %}
+                        <span class="status-badge badge-success">✓ Abgeschlossen</span>
+                    {% elif a.table %}
+                        <span class="status-badge badge-warning">Offen</span>
+                    {% else %}
+                        <span class="status-badge badge-secondary">Ausstehend</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if a.table %}
+            <div class="my-table-callout">
+                <div>
+                    <strong class="my-table-name">{{ a.table.name }}</strong>
+                    <span class="badge-capacity">
+                        {% if a.table.capacity == 4 %}4er-Tisch{% else %}3er-Tisch{% endif %}
+                    </span>
+                </div>
+                {% if a.seat %}
+                <span class="my-table-position">Position {{ a.seat.position }}</span>
+                {% endif %}
+            </div>
+
+            <div class="table-seats-list">
+                <h4>Sitzordnung:</h4>
+                <div class="seats-chips">
+                    {% for seat in a.table.seats %}
+                    {% set p = tournament.get_player(seat.player_number) %}
+                    {% set is_me = is_visitor_player(p) %}
+                    <div class="seat-chip {% if is_me %}seat-chip-highlight{% endif %}">
+                        <span class="seat-pos">Pos. {{ seat.position }}</span>
+                        <span class="seat-player">#{{ seat.player_number }} {{ p.name if p else 'Unbekannt' }}</span>
+                        {% if is_me %}<span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if a.table.is_completed %}
+            <div class="table-results-view">
+                <h4>Ergebnis:</h4>
+                <table class="table-mini result-view-table">
+                    <thead>
+                        <tr>
+                            <th>Rang</th>
+                            <th>Spieler</th>
+                            <th>Punkte</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for res in a.table.results | sort(attribute='rank') %}
+                        {% set p = tournament.get_player(res.player_number) %}
+                        {% set is_me = is_visitor_player(p) %}
+                        <tr {% if is_me %}class="visitor-row-highlight"{% endif %}>
+                            <td><span class="rank-badge">Platz {{ res.rank }}</span></td>
+                            <td>
+                                #{{ res.player_number }} {{ p.name if p else '' }}
+                                {% if is_me %}<span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
+                            </td>
+                            <td><strong>{{ res.points_awarded|german_number }}</strong> Pkt.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            <div class="my-table-card-footer">
+                <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=a.round_number) }}#table-{{ a.table.table_number }}" class="btn btn-outline btn-sm">
+                    Zum Tisch in Runde {{ a.round_number }} →
+                </a>
+            </div>
+            {% else %}
+            <p class="text-muted">Für diese Runde wurde noch keine Tischverteilung erstellt.</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+{% elif visitor_name %}
+    <div class="card card-narrow">
+        <h2>Spieler nicht gefunden</h2>
+        <p class="form-hint">
+            Im Turnier <strong>{{ tournament.name }}</strong> wurde kein Spieler mit dem Namen
+            <strong>{{ visitor_name }}</strong> gefunden. Überprüfe die Schreibweise oder passe deinen Namen an.
+        </p>
+        <form action="{{ url_for('main.set_visitor_name') }}" method="POST">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div class="form-group">
+                <label for="my-tables-visitor-name">Dein Spielername</label>
+                <input
+                    type="text"
+                    id="my-tables-visitor-name"
+                    name="visitor_name"
+                    value="{{ visitor_name }}"
+                    maxlength="100"
+                    autocomplete="name"
+                    class="form-input"
+                    placeholder="z.B. Max Mustermann"
+                    {% if tournament.players %}list="tournament-player-names"{% endif %}
+                >
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Name speichern</button>
+                <a href="{{ url_for('main.players', t_id=tournament.id) }}" class="btn btn-outline btn-sm">Spielerliste ansehen</a>
+                <a href="{{ url_for('main.tournament_dashboard', t_id=tournament.id) }}" class="btn btn-outline btn-sm">Übersicht</a>
+            </div>
+        </form>
+    </div>
+{% else %}
+    <div class="card card-narrow">
+        <h2>Wie heißt du?</h2>
+        <p class="form-hint">
+            Gib deinen Spielernamen ein. Wir speichern ihn in einem Cookie in deinem Browser, damit dir deine Tische sofort angezeigt und dein Name in allen Ansichten hervorgehoben wird.
+        </p>
+        <form action="{{ url_for('main.set_visitor_name') }}" method="POST">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div class="form-group">
+                <label for="my-tables-visitor-name">Dein Spielername</label>
+                <input
+                    type="text"
+                    id="my-tables-visitor-name"
+                    name="visitor_name"
+                    maxlength="100"
+                    autocomplete="name"
+                    class="form-input"
+                    placeholder="z.B. Max Mustermann"
+                    autofocus
+                    required
+                    {% if tournament.players %}list="tournament-player-names"{% endif %}
+                >
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Name speichern &amp; Tische anzeigen</button>
+            </div>
+        </form>
+    </div>
+{% endif %}
+{% endblock %}
