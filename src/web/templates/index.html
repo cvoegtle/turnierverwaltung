@@ -4,6 +4,7 @@
 
 {% block content %}
 {% set can_edit = is_unlocked(tournament) %}
+{% set visitor_players = get_visitor_players(tournament) %}
 <div class="dashboard-header">
     <div class="title-area">
         <h1>{{ tournament.name }}</h1>
@@ -76,6 +77,23 @@
             <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('change-password-box').style.display='none';">Abbrechen</button>
         </div>
     </form>
+</div>
+{% endif %}
+
+{% if visitor_players %}
+<div class="visitor-match-banner no-print">
+    <div>
+        <strong>👋 Hallo {% for vp in visitor_players %}{{ vp.name }} (#{{ vp.number }}){% if not loop.last %}, {% endif %}{% endfor %}!</strong>
+        <span>Du spielst in diesem Turnier mit. Sieh dir deine Tische und Ergebnisse auf einen Blick an.</span>
+    </div>
+    <a href="{{ url_for('main.my_tables', t_id=tournament.id) }}" class="btn btn-primary btn-sm">
+        🪑 Meine Tische ansehen →
+    </a>
+</div>
+{% elif not visitor_name and player_count > 0 %}
+<div class="visitor-prompt-banner no-print">
+    <span>👤 Spielst du mit? Gib deinen Namen ein, um deine Tische zu sehen und dich überall hervorzuheben.</span>
+    <button type="button" class="btn btn-outline btn-sm" data-open-visitor-modal>Namen eingeben</button>
 </div>
 {% endif %}
 
@@ -173,6 +191,17 @@
                     Tischverteilung ausstehend
                 {% endif %}
             </p>
+            {% if visitor_players and r.is_generated %}
+                {% for vp in visitor_players %}
+                {% set vp_table = tournament.get_player_table(vp.number, r.round_number) %}
+                {% if vp_table %}
+                    {% set vp_seat = vp_table.get_seat_for_player(vp.number) %}
+                    <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=r.round_number) }}#table-{{ vp_table.table_number }}" class="round-visitor-table-pill no-print">
+                        🪑 Dein Tisch: <strong>{{ vp_table.name }}</strong>{% if vp_seat %} (Pos. {{ vp_seat.position }}){% endif %}
+                    </a>
+                {% endif %}
+                {% endfor %}
+            {% endif %}
             <div class="round-card-footer">
                 <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=r.round_number) }}" class="btn btn-outline">
                     Zur Runde {{ r.round_number }} →

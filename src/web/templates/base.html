@@ -31,6 +31,7 @@
                     <span>Menü</span>
                 </button>
                 <ul id="site-menu" class="site-menu" popover="auto">
+                    {% set nav_visitor_players = get_visitor_players(tournament) if (tournament is defined and tournament) else [] %}
                     {% if tournament is defined and tournament %}
                         <li class="nav-chip-item">
                             <span class="active-tournament-chip" title="Aktives Turnier">
@@ -71,6 +72,11 @@
                                     {% endfor %}
                                 </ul>
                             </li>
+                            {% if nav_visitor_players %}
+                            <li>
+                                <a href="{{ url_for('main.my_tables', t_id=tournament.id) }}" class="nav-link my-tables-link {% if request.endpoint == 'main.my_tables' %}active{% endif %}"{% if request.endpoint == 'main.my_tables' %} aria-current="page"{% endif %}>🪑&nbsp;Meine&nbsp;Tische</a>
+                            </li>
+                            {% endif %}
                             <li>
                                 <a href="{{ url_for('main.standings', t_id=tournament.id) }}" class="nav-link standings-link {% if request.endpoint == 'main.standings' %}active{% endif %}"{% if request.endpoint == 'main.standings' %} aria-current="page"{% endif %}>🏆&nbsp;Rangliste</a>
                             </li>
@@ -96,6 +102,17 @@
                     {% endif %}
                     <li>
                         <a href="{{ url_for('main.index') }}" class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}"{% if request.endpoint == 'main.index' %} aria-current="page"{% endif %}>📁&nbsp;Alle&nbsp;Turniere</a>
+                    </li>
+                    <li class="nav-visitor-item">
+                        <button
+                            type="button"
+                            class="nav-visitor-btn {% if visitor_name %}has-name{% endif %}"
+                            data-open-visitor-modal
+                            title="{% if visitor_name %}Dein Name: {{ visitor_name }} (klicken zum Ändern){% else %}Deinen Namen eingeben{% endif %}"
+                        >
+                            <span aria-hidden="true">👤</span>
+                            <span class="nav-visitor-label">{% if visitor_name %}{{ visitor_name }}{% else %}Name angeben{% endif %}</span>
+                        </button>
                     </li>
                 </ul>
             </nav>
@@ -272,6 +289,55 @@
     </script>
     {% endif %}
 
+    <dialog id="visitor-name-modal" class="visitor-dialog" closedby="any" aria-labelledby="visitor-name-modal-title">
+        <div class="unlock-dialog-body">
+            <div class="unlock-dialog-header">
+                <h2 id="visitor-name-modal-title">👤 Dein Name</h2>
+                <button type="button" class="close-btn" data-close-visitor-modal aria-label="Schließen">×</button>
+            </div>
+            <form action="{{ url_for('main.set_visitor_name') }}" method="POST">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <p class="form-hint">
+                    Gib deinen Namen ein. Wir speichern ihn in einem Cookie in deinem Browser, damit wir dir deine Tische anzeigen und deinen Namen in allen Ansichten hervorheben können.
+                </p>
+                <div class="form-group">
+                    <label for="visitor-name-input">Dein Spielername</label>
+                    <input
+                        type="text"
+                        id="visitor-name-input"
+                        name="visitor_name"
+                        class="form-input"
+                        value="{{ visitor_name }}"
+                        maxlength="100"
+                        autocomplete="name"
+                        autofocus
+                        placeholder="z.B. Max Mustermann"
+                        {% if tournament is defined and tournament and tournament.players %}list="tournament-player-names"{% endif %}
+                    >
+                </div>
+                <div class="unlock-dialog-actions">
+                    <button type="button" class="btn btn-outline btn-sm" data-close-visitor-modal>Schließen</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Speichern</button>
+                </div>
+            </form>
+            {% if visitor_name %}
+            <form action="{{ url_for('main.clear_visitor_name') }}" method="POST" class="visitor-clear-form">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn btn-outline btn-sm">Name entfernen</button>
+            </form>
+            {% endif %}
+        </div>
+    </dialog>
+
+    {% if tournament is defined and tournament and tournament.players %}
+    <datalist id="tournament-player-names">
+        {% for p in tournament.players.values() | sort(attribute='name') %}
+        <option value="{{ p.name }}">
+        {% endfor %}
+    </datalist>
+    {% endif %}
+
+    <script src="{{ url_for('static', filename='js/visitor.js') }}" defer></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

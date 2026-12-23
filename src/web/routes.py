@@ -5,18 +5,22 @@ import datetime
 import json
 import math
 from typing import List, Optional, Tuple
+from urllib.parse import quote, unquote
 from flask import (
     Blueprint,
     Response,
     abort,
     current_app,
     flash,
+    make_response,
     redirect,
     render_template,
     request,
     url_for,
 )
-from src.domain.tournament import Tournament
+from src.domain.player import Player
+from src.domain.table import Table
+from src.domain.tournament import Tournament, normalize_player_name
 from src.persistence.repository import TournamentRepository
 from src.web.auth import (
     ADMIN_RATE_LIMIT_SCOPE,
@@ -32,6 +36,55 @@ from src.web.auth import (
 
 bp = Blueprint("main", __name__)
 
+VISITOR_NAME_COOKIE = "visitor_name"
+VISITOR_NAME_MAX_LENGTH = 100
+VISITOR_NAME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365  # 1 year
+
+
+def get_visitor_name() -> str:
+    """Reads and decodes the visitor's name from the visitor_name cookie."""
+    raw = request.cookies.get(VISITOR_NAME_COOKIE, "")
+    if not raw:
+        return ""
+    return unquote(raw).strip()[:VISITOR_NAME_MAX_LENGTH].strip()
+
+
+def is_visitor_player(player: Optional[Player], visitor_name: Optional[str] = None) -> bool:
+    """Returns True if player matches the current visitor's stored name."""
+    v_name = get_visitor_name() if visitor_name is None else visitor_name
+    return bool(
+        player
+        and v_name
+        and normalize_player_name(player.name) == normalize_player_name(v_name)
+    )
+
+
+def get_visitor_players(
+    tournament: Optional[Tournament], visitor_name: Optional[str] = None
+) -> List[Player]:
+    """Returns all players in tournament matching the current visitor's name."""
+    v_name = get_visitor_name() if visitor_name is None else visitor_name
+    if not tournament or not v_name:
+        return []
+    return tournament.find_players_by_name(v_name)
+
+
+def table_has_visitor(
+    tournament: Optional[Tournament],
+    table: Optional[Table],
+    visitor_name: Optional[str] = None,
+) -> bool:
+    """Returns True if the current visitor is seated at the given table."""
+    if not tournament or not table:
+        return False
+    v_name = get_visitor_name() if visitor_name is None else visitor_name
+    if not v_name:
+        return False
+    return any(
+        is_visitor_player(tournament.get_player(seat.player_number), v_name)
+        for seat in table.seats
+    )
+
 
 def get_repo() -> TournamentRepository:
     return current_app.extensions["repository"]
@@ -46,6 +99,10 @@ def inject_auth_helpers():
     return {
         "is_unlocked": is_tournament_unlocked,
         "admin_reset_enabled": is_admin_reset_enabled(),
+        "visitor_name": get_visitor_name(),
+        "is_visitor_player": is_visitor_player,
+        "get_visitor_players": get_visitor_players,
+        "table_has_visitor": table_has_visitor,
     }
 
 
@@ -68,6 +125,8 @@ def enforce_write_protection():
         "main.unlock_tournament",
         "main.lock_tournament",
         "main.admin_reset_password",
+        "main.set_visitor_name",
+        "main.clear_visitor_name",
     }:
         return None
 
@@ -95,6 +154,8 @@ def enforce_games_configured():
         "main.unlock_tournament",
         "main.lock_tournament",
         "main.admin_reset_password",
+        "main.set_visitor_name",
+        "main.clear_visitor_name",
         "main.games",
     }
     if request.endpoint in excluded_endpoints:
@@ -647,7 +708,84 @@ def export_mediawiki(t_id: str):
     )
 
 
+# --- Visitor Name & Personal Tables ---
+
+@bp.route("/visitor/name", methods=["POST"])
+def set_visitor_name():
+    clean_name = request.form.get("visitor_name", "").strip()[:VISITOR_NAME_MAX_LENGTH].strip()
+    target_url = get_safe_redirect_url(request.form.get("next"), url_for("main.index"))
+    resp = make_response(redirect(target_url))
+    cookie_secure = bool(current_app.config.get("SESSION_COOKIE_SECURE", False))
+    if clean_name:
+        resp.set_cookie(
+            VISITOR_NAME_COOKIE,
+            quote(clean_name, safe=""),
+            max_age=VISITOR_NAME_COOKIE_MAX_AGE,
+            path="/",
+            httponly=True,
+            samesite="Lax",
+            secure=cookie_secure,
+        )
+        flash(f"Dein Name '{clean_name}' wurde gespeichert.", "success")
+    else:
+        resp.delete_cookie(
+            VISITOR_NAME_COOKIE,
+            path="/",
+            httponly=True,
+            samesite="Lax",
+            secure=cookie_secure,
+        )
+        flash("Dein gespeicherter Name wurde entfernt.", "info")
+    return resp
+
+
+@bp.route("/visitor/name/clear", methods=["POST"])
+def clear_visitor_name():
+    target_url = get_safe_redirect_url(request.form.get("next"), url_for("main.index"))
+    resp = make_response(redirect(target_url))
+    cookie_secure = bool(current_app.config.get("SESSION_COOKIE_SECURE", False))
+    resp.delete_cookie(
+        VISITOR_NAME_COOKIE,
+        path="/",
+        httponly=True,
+        samesite="Lax",
+        secure=cookie_secure,
+    )
+    flash("Dein gespeicherter Name wurde entfernt.", "info")
+    return resp
+
+
+@bp.route("/tournaments/<t_id>/my-tables")
+def my_tables(t_id: str):
+    tournament = get_tournament_or_404(t_id)
+    v_name = get_visitor_name()
+    matched_players = tournament.find_players_by_name(v_name) if v_name else []
+    standings_by_player = {entry.player.number: entry for entry in tournament.get_standings()}
+    player_schedules = [
+        {
+            "player": p,
+            "standing": standings_by_player.get(p.number),
+            "assignments": tournament.get_player_schedule(p.number),
+        }
+        for p in matched_players
+    ]
+    return render_template(
+        "my_tables.html",
+        tournament=tournament,
+        player_schedules=player_schedules,
+    )
+
+
 # --- Legacy / Shortcut Redirects (redirect to latest tournament) ---
+
+@bp.route("/my-tables")
+def shortcut_my_tables():
+    repo = get_repo()
+    latest = repo.get()
+    if latest:
+        return redirect(url_for("main.my_tables", t_id=latest.id))
+    return redirect(url_for("main.index"))
+
 
 @bp.route("/players")
 def shortcut_players():

@@ -124,11 +124,12 @@
                 </thead>
                 <tbody>
                     {% for p in players %}
-                    <tr>
+                    {% set is_me = is_visitor_player(p) %}
+                    <tr {% if is_me %}class="visitor-row-highlight"{% endif %}>
                         <td class="col-number"><span class="badge-number">#{{ p.number }}</span></td>
                         <td class="col-name">
                             {% if not can_modify_players %}
-                                <strong>{{ p.name }}</strong>
+                                <strong>{{ p.name }}</strong>{% if is_me %} <span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
                             {% else %}
                             <form id="edit-form-{{ p.number }}" action="{{ url_for('main.edit_player', t_id=tournament.id, number=p.number) }}" method="POST" class="inline-edit-form">
                                 {% if wizard %}<input type="hidden" name="wizard" value="1">{% endif %}
@@ -140,6 +141,7 @@
                                         <path d="m16 16-4-4-4 4"></path>
                                     </svg>
                                 </button>
+                                {% if is_me %}<span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
                             </form>
                             {% endif %}
                         </td>
@@ -147,7 +149,7 @@
                         {% set p_table = tournament.get_player_table(p.number, r_num) %}
                         <td class="col-round" data-label="{{ tournament.get_game(r_num).name or ('Runde ' ~ r_num) }}" style="text-align: center; white-space: nowrap;">
                             {% if p_table %}
-                                <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=r_num) }}#table-{{ p_table.table_number }}" class="badge-number" style="text-decoration: none;">Tisch {{ p_table.table_label }}</a>
+                                <a href="{{ url_for('main.round_detail', t_id=tournament.id, round_num=r_num) }}#table-{{ p_table.table_number }}" class="badge-number {% if is_me %}badge-number-highlight{% endif %}" style="text-decoration: none;">Tisch {{ p_table.table_label }}</a>
                             {% else %}
                                 <span class="text-muted">–</span>
                             {% endif %}

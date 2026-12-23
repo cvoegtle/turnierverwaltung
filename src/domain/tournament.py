@@ -14,7 +14,21 @@ from src.domain.security import (
     validate_password,
     verify_password as verify_password_hash,
 )
-from src.domain.table import Table
+from src.domain.table import PlayerPlacement, Seat, Table
+
+
+def normalize_player_name(name: str) -> str:
+    """Normalizes a player name for case- and whitespace-insensitive comparison."""
+    return " ".join(name.strip().split()).casefold()
+
+
+@dataclass
+class PlayerRoundAssignment:
+    round_number: int
+    game_name: str
+    table: Optional[Table]
+    seat: Optional[Seat]
+    result: Optional[PlayerPlacement]
 
 
 @dataclass
@@ -139,6 +153,36 @@ class Tournament:
             if any(seat.player_number == player_number for seat in table.seats):
                 return table
         return None
+
+    def find_players_by_name(self, name: str) -> List[Player]:
+        """Returns all players matching name (case- and whitespace-insensitive), sorted by number."""
+        target = normalize_player_name(name)
+        if not target:
+            return []
+        return [
+            p
+            for p in sorted(self.players.values(), key=lambda p: p.number)
+            if normalize_player_name(p.name) == target
+        ]
+
+    def get_player_schedule(self, player_number: int) -> List[PlayerRoundAssignment]:
+        """Returns round-by-round table, seat, and result assignments for the given player."""
+        assignments: List[PlayerRoundAssignment] = []
+        for r_num in (1, 2, 3, 4):
+            table = self.get_player_table(player_number, r_num)
+            seat = table.get_seat_for_player(player_number) if table else None
+            result = table.get_result_for_player(player_number) if table else None
+            game_name = self.get_game(r_num).name
+            assignments.append(
+                PlayerRoundAssignment(
+                    round_number=r_num,
+                    game_name=game_name,
+                    table=table,
+                    seat=seat,
+                    result=result,
+                )
+            )
+        return assignments
 
     def set_game(self, round_num: int, name: str) -> None:
         if round_num not in (1, 2, 3, 4):

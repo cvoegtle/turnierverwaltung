@@ -2388,3 +2388,441 @@ h4 {
     }
 }
 
+/* ==========================================================================
+   Besuchername, "Meine Tische" & Hervorhebungen
+   ========================================================================== */
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+.visitor-dialog {
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    width: min(92vw, 420px);
+    background: var(--card-bg);
+    color: var(--text);
+}
+
+.visitor-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.visitor-clear-form {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+}
+
+.nav-link.my-tables-link {
+    background-color: #1d4ed8;
+    color: #ffffff;
+    white-space: nowrap;
+}
+
+.nav-link.my-tables-link:hover {
+    background-color: #1e40af;
+}
+
+.nav-link.my-tables-link[aria-current="page"] {
+    box-shadow: inset 3px 0 0 #93c5fd;
+}
+
+.app-header.is-wide .nav-link.my-tables-link[aria-current="page"] {
+    box-shadow: inset 0 -2px 0 #93c5fd;
+}
+
+.nav-visitor-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    width: 100%;
+    min-block-size: 44px;
+    padding: 0.45rem 0.8rem;
+    border-radius: var(--radius);
+    border: 1px solid #475569;
+    background-color: #1e293b;
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.nav-visitor-btn:hover {
+    background-color: #334155;
+    border-color: #64748b;
+}
+
+.nav-visitor-btn.has-name {
+    background-color: #1e3a8a;
+    border-color: #3b82f6;
+    color: #dbeafe;
+}
+
+.nav-visitor-btn.has-name:hover {
+    background-color: #1d4ed8;
+}
+
+.nav-visitor-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.app-header.is-wide .nav-visitor-btn {
+    width: auto;
+    min-block-size: var(--target-size);
+    max-inline-size: 180px;
+}
+
+/* Banners */
+.visitor-prompt-banner,
+.visitor-match-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1.25rem;
+    margin-bottom: 1.5rem;
+    border-radius: var(--radius);
+    font-size: 0.94rem;
+}
+
+.visitor-prompt-banner {
+    background-color: #ffffff;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    color: var(--text);
+}
+
+.visitor-match-banner {
+    background-color: var(--primary-light);
+    border: 1px solid #93c5fd;
+    border-left: 4px solid var(--primary);
+    color: #1e3a8a;
+}
+
+.visitor-match-banner strong {
+    display: block;
+    margin-bottom: 0.15rem;
+}
+
+/* Cross-view player & table highlights */
+.table-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+}
+
+.table-card-visitor {
+    border: 2px solid var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14), var(--shadow);
+}
+
+.badge-visitor {
+    background: var(--primary);
+    color: #ffffff;
+}
+
+.badge-visitor-inline {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.seat-chip-highlight {
+    background: #dbeafe;
+    border: 1.5px solid var(--primary);
+}
+
+.seat-chip-highlight .seat-pos {
+    background: var(--primary);
+}
+
+.seat-chip-highlight .seat-player {
+    color: #1e3a8a;
+}
+
+.visitor-you-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary);
+    color: #ffffff;
+    font-size: 0.85rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 9999px;
+    line-height: 1.2;
+    white-space: nowrap;
+    margin-left: 0.4rem;
+    vertical-align: middle;
+}
+
+.visitor-you-icon {
+    display: inline-block;
+    filter: brightness(0) invert(1);
+}
+
+.seat-chip .visitor-you-badge {
+    margin-left: auto;
+}
+
+.inline-edit-form .visitor-you-badge {
+    margin-left: 0;
+    flex-shrink: 0;
+}
+
+tr.visitor-row-highlight {
+    background-color: #eff6ff !important;
+}
+
+tr.visitor-row-highlight td:first-child {
+    box-shadow: inset 4px 0 0 var(--primary);
+}
+
+.badge-number-highlight {
+    background: var(--primary);
+    color: #ffffff;
+}
+
+.badge-number-highlight:hover {
+    background: var(--primary-hover);
+    color: #ffffff;
+}
+
+.round-visitor-table-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.35rem 0.7rem;
+    margin-bottom: 1rem;
+    border-radius: var(--radius);
+    background: #dbeafe;
+    border: 1px solid #93c5fd;
+    color: #1e3a8a;
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.round-visitor-table-pill:hover {
+    background: #bfdbfe;
+}
+
+.tournament-card-visitor {
+    border: 2px solid #93c5fd;
+    background: linear-gradient(to bottom, #eff6ff, #ffffff);
+}
+
+/* "Meine Tische" page */
+.my-tables-summary {
+    border-left: 4px solid var(--primary);
+    background: linear-gradient(to right, #eff6ff, #ffffff);
+}
+
+.my-tables-summary-main {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+}
+
+.my-tables-player-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 1.35rem;
+    color: var(--dark);
+}
+
+.my-tables-player-title .visitor-you-badge {
+    margin-left: 0;
+}
+
+.my-tables-stats {
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.my-tables-stat {
+    display: flex;
+    flex-direction: column;
+}
+
+.my-tables-stat-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.my-tables-stat-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--primary);
+}
+
+.my-tables-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: 1.5rem;
+}
+
+.my-table-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--primary);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+}
+
+.my-table-card.table-completed {
+    border-top-color: var(--success);
+}
+
+.my-table-game-name {
+    margin-top: 0.45rem;
+    margin-bottom: 0;
+}
+
+.my-table-callout {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.75rem 0.9rem;
+    margin-bottom: 1rem;
+    border-radius: var(--radius);
+    background: var(--primary-light);
+    border: 1px solid #bfdbfe;
+}
+
+.my-table-name {
+    font-size: 1.2rem;
+    color: #1e3a8a;
+    margin-right: 0.35rem;
+}
+
+.my-table-position {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #1e3a8a;
+    background: #dbeafe;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+}
+
+.my-table-card-footer {
+    margin-top: auto;
+    padding-top: 0.75rem;
+}
+
+@container (inline-size < 680px) {
+    .players-table tbody tr.visitor-row-highlight,
+    .standings-table tbody tr.visitor-row-highlight {
+        background-color: #eff6ff !important;
+        border: 2px solid var(--primary);
+    }
+
+    .players-table tbody tr.visitor-row-highlight td:first-child,
+    .standings-table tbody tr.visitor-row-highlight td:first-child {
+        box-shadow: none;
+    }
+}
+
+@container (inline-size < 380px) {
+    .result-entry-table tbody tr.visitor-row-highlight {
+        background-color: #eff6ff !important;
+        border-radius: var(--radius);
+        padding-inline: 0.5rem;
+        border: 1px solid #93c5fd;
+    }
+
+    .result-entry-table tbody tr.visitor-row-highlight td:first-child {
+        box-shadow: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .visitor-prompt-banner,
+    .visitor-match-banner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.65rem;
+    }
+
+    .visitor-prompt-banner .btn,
+    .visitor-match-banner .btn {
+        width: 100%;
+    }
+
+    .visitor-dialog {
+        inline-size: min(94dvw, 420px);
+        max-block-size: 90dvh;
+        overflow-y: auto;
+    }
+
+    .my-table-card-footer .btn {
+        display: block;
+        width: 100%;
+    }
+}
+
+@media (pointer: coarse) {
+    .nav-visitor-btn {
+        min-block-size: var(--target-size);
+        min-inline-size: var(--target-size);
+    }
+}
+
+@media (forced-colors: active) {
+    .seat-chip-highlight,
+    .table-card-visitor {
+        border: 2px solid Highlight;
+    }
+
+    .visitor-you-icon {
+        filter: none;
+    }
+}
+
+@media print {
+    .visitor-prompt-banner,
+    .visitor-match-banner,
+    .round-visitor-table-pill,
+    .visitor-you-badge {
+        display: none !important;
+    }
+
+    tr.visitor-row-highlight {
+        background-color: transparent !important;
+    }
+
+    tr.visitor-row-highlight td:first-child {
+        box-shadow: none !important;
+    }
+}
+

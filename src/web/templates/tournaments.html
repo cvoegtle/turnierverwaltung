@@ -10,6 +10,13 @@
     </div>
 </div>
 
+{% if not visitor_name and tournaments %}
+<div class="visitor-prompt-banner no-print">
+    <span>👤 Spielst du mit? Gib deinen Namen ein, um deine Tische zu sehen und dich überall hervorzuheben.</span>
+    <button type="button" class="btn btn-outline btn-sm" data-open-visitor-modal>Namen eingeben</button>
+</div>
+{% endif %}
+
 <div class="two-col-layout">
     <div class="main-column">
         <div class="card">
@@ -17,7 +24,8 @@
             {% if tournaments %}
                 <div class="tournaments-grid">
                     {% for t in tournaments %}
-                    <div class="tournament-card">
+                    {% set t_visitor_players = get_visitor_players(t) %}
+                    <div class="tournament-card {% if t_visitor_players %}tournament-card-visitor{% endif %}">
                         <div class="tournament-card-header">
                             <div>
                                 <h3 class="tournament-title">{{ t.name }}</h3>
@@ -37,6 +45,9 @@
                             {% else %}
                                 <span class="lock-status locked">🔒 Schreibgeschützt</span>
                             {% endif %}
+                            {% if t_visitor_players %}
+                                <span class="badge-visitor-inline">👤 Du spielst mit ({% for vp in t_visitor_players %}#{{ vp.number }}{% if not loop.last %}, {% endif %}{% endfor %})</span>
+                            {% endif %}
                             {% if not t.has_all_games() %}
                                 <span style="color: #d97706; font-weight: 600;">⚠️ Spiele unvollständig</span>
                             {% endif %}
@@ -54,6 +65,11 @@
                             {% else %}
                                 <a href="{{ url_for('main.games', t_id=t.id) }}" class="btn btn-primary btn-sm">
                                     Turnier öffnen →
+                                </a>
+                            {% endif %}
+                            {% if t_visitor_players and t.has_all_games() %}
+                                <a href="{{ url_for('main.my_tables', t_id=t.id) }}" class="btn btn-outline btn-sm">
+                                    🪑 Meine Tische
                                 </a>
                             {% endif %}
                             {% if is_unlocked(t) %}

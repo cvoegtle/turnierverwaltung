@@ -63,7 +63,8 @@
             <tbody>
                 {% for entry in standings %}
                 {% set p = entry.player %}
-                <tr class="{% if entry.rank == 1 %}rank-first{% elif entry.rank == 2 %}rank-second{% elif entry.rank == 3 %}rank-third{% endif %}">
+                {% set is_me = is_visitor_player(p) %}
+                <tr class="{% if entry.rank == 1 %}rank-first{% elif entry.rank == 2 %}rank-second{% elif entry.rank == 3 %}rank-third{% endif %}{% if is_me %} visitor-row-highlight{% endif %}">
                     <td class="col-rank" style="text-align: center;">
                         <span class="rank-pill rank-{{ entry.rank }}">
                             {% if entry.rank == 1 %}🥇 1{% elif entry.rank == 2 %}🥈 2{% elif entry.rank == 3 %}🥉 3{% else %}{{ entry.rank }}{% endif %}
@@ -71,7 +72,7 @@
                     </td>
                     <td class="col-number"><span class="badge-number">#{{ p.number }}</span></td>
                     <td class="player-name-cell col-name">
-                        <strong>{{ p.name }}</strong>
+                        <strong>{{ p.name }}</strong>{% if is_me %} <span class="visitor-you-badge no-print" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
                     </td>
                     <td class="score-cell col-round" data-label="{{ tournament.get_game(1).name or 'Runde 1' }}">
                         {% if p.get_score(1) is not none %}

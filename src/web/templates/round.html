@@ -44,7 +44,8 @@
 {% if tables %}
 <div class="tables-grid">
     {% for table in tables %}
-    <div id="table-{{ table.table_number }}" class="table-card {% if table.is_completed %}table-completed{% endif %}">
+    {% set is_my_table = table_has_visitor(tournament, table) %}
+    <div id="table-{{ table.table_number }}" class="table-card {% if table.is_completed %}table-completed{% endif %} {% if is_my_table %}table-card-visitor{% endif %}">
         <div class="table-card-header">
             <div>
                 <h3>{{ table.name }}</h3>
@@ -52,7 +53,10 @@
                     {% if table.capacity == 4 %}4er-Tisch{% else %}3er-Tisch{% endif %}
                 </span>
             </div>
-            <div>
+            <div class="table-card-badges">
+                {% if is_my_table %}
+                    <span class="status-badge badge-visitor">👤 Dein Tisch</span>
+                {% endif %}
                 {% if table.is_completed %}
                     <span class="status-badge badge-success">✓ Abgeschlossen</span>
                 {% else %}
@@ -66,9 +70,11 @@
             <div class="seats-chips">
                 {% for seat in table.seats %}
                 {% set p = tournament.get_player(seat.player_number) %}
-                <div class="seat-chip">
+                {% set is_me = is_visitor_player(p) %}
+                <div class="seat-chip {% if is_me %}seat-chip-highlight{% endif %}">
                     <span class="seat-pos">Pos. {{ seat.position }}</span>
                     <span class="seat-player">#{{ seat.player_number }} {{ p.name if p else 'Unbekannt' }}</span>
+                    {% if is_me %}<span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
                 </div>
                 {% endfor %}
             </div>
@@ -88,9 +94,13 @@
                 <tbody>
                     {% for res in table.results | sort(attribute='rank') %}
                     {% set p = tournament.get_player(res.player_number) %}
-                    <tr>
+                    {% set is_me = is_visitor_player(p) %}
+                    <tr {% if is_me %}class="visitor-row-highlight"{% endif %}>
                         <td><span class="rank-badge">Platz {{ res.rank }}</span></td>
-                        <td>#{{ res.player_number }} {{ p.name if p else '' }}</td>
+                        <td>
+                            #{{ res.player_number }} {{ p.name if p else '' }}
+                            {% if is_me %}<span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
+                        </td>
                         <td><strong>{{ res.points_awarded|german_number }}</strong> Pkt.</td>
                     </tr>
                     {% endfor %}
@@ -125,9 +135,11 @@
                         {% for seat in table.seats %}
                         {% set p = tournament.get_player(seat.player_number) %}
                         {% set prev_res = table.get_result_for_player(seat.player_number) %}
-                        <tr>
+                        {% set is_me = is_visitor_player(p) %}
+                        <tr {% if is_me %}class="visitor-row-highlight"{% endif %}>
                             <td class="entry-player-cell">
                                 <strong>#{{ seat.player_number }} {{ p.name if p else '' }}</strong>
+                                {% if is_me %}<span class="visitor-you-badge" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
                                 <span class="text-muted">(Pos {{ seat.position }})</span>
                             </td>
                             <td class="entry-rank-cell" data-label="Platz (Rang)">
