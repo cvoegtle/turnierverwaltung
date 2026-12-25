@@ -6,7 +6,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.domain.game import Game
 from src.domain.player import Player
-from src.domain.scoring import build_table_placements, check_table_result_inconsistencies
+from src.domain.scoring import (
+    DirectComparisonRecord,
+    build_table_placements,
+    check_table_result_inconsistencies,
+    format_duel_record,
+    resolve_first_place_tiebreaker,
+)
 from src.domain.seating import SeatingOptimizer
 from src.domain.security import (
     hash_password,
@@ -35,17 +41,21 @@ class PlayerRoundAssignment:
 class StandingEntry:
     rank: int
     player: Player
+    tiebreaker: Optional[DirectComparisonRecord] = None
 
     @property
     def total_score(self) -> float:
         return self.player.total_score
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        data: Dict[str, Any] = {
             "rank": self.rank,
             "player": self.player.to_dict(),
             "total_score": self.total_score,
         }
+        if self.tiebreaker is not None:
+            data["tiebreaker"] = self.tiebreaker.to_dict()
+        return data
 
 
 @dataclass
@@ -307,10 +317,22 @@ class Tournament:
     def get_standings(self) -> List[StandingEntry]:
         """Calculates tournament standings sorted by total points descending.
 
-        Per user requirement: NO TIEBREAKER.
-        Tied players share the exact same rank.
-        Example: Scores [15, 12, 12, 10] -> Ranks [1, 2, 2, 4].
+        Tiebreaker rule:
+        - For ties on 1st place (Turniersieg), the head-to-head tiebreaker is
+          applied ONLY if one player is strictly better in direct comparison
+          against every single other player in the tied 1st-place group
+          (strictly more won than lost direct duels across shared completed
+          tables against each individual contender).
+        - If such a unique winner exists, they receive rank 1 and all other
+          tied players share rank 2.
+        - Otherwise (draw, missing direct meeting, or cycle), no tiebreaker is
+          applied and all players in the tied 1st-place group share rank 1.
+        - All lower ranks share their rank on equal total points without a
+          tiebreaker.
         """
+        if not self.players:
+            return []
+
         players_list = list(self.players.values())
         # Sort primarily by total score descending, secondary by player number for stable display
         sorted_players = sorted(
@@ -318,19 +340,65 @@ class Tournament:
             key=lambda p: (-p.total_score, p.number),
         )
 
-        standings: List[StandingEntry] = []
-        for idx, player in enumerate(sorted_players):
-            if idx == 0:
-                rank = 1
+        max_score = sorted_players[0].total_score
+        top_group = [p for p in sorted_players if p.total_score == max_score]
+        remaining_players = [p for p in sorted_players if p.total_score < max_score]
+
+        winners, runners_up, records = resolve_first_place_tiebreaker(top_group, self.rounds)
+
+        standings: List[StandingEntry] = [
+            StandingEntry(rank=1, player=p, tiebreaker=records.get(p.number))
+            for p in winners
+        ]
+        if runners_up:
+            runner_up_rank = 1 + len(winners)
+            standings.extend(
+                StandingEntry(rank=runner_up_rank, player=p, tiebreaker=records.get(p.number))
+                for p in runners_up
+            )
+
+        for player in remaining_players:
+            if player.total_score == standings[-1].total_score:
+                rank = standings[-1].rank
             else:
-                prev_player = sorted_players[idx - 1]
-                if player.total_score == prev_player.total_score:
-                    rank = standings[-1].rank
-                else:
-                    rank = idx + 1
+                rank = len(standings) + 1
             standings.append(StandingEntry(rank=rank, player=player))
 
         return standings
+
+    def get_standings_tiebreaker_note(
+        self, standings: Optional[List[StandingEntry]] = None
+    ) -> Optional[str]:
+        """Returns a human-readable explanation if 1st place was decided by head-to-head."""
+        entries = standings if standings is not None else self.get_standings()
+        decided = [e for e in entries if e.tiebreaker and e.tiebreaker.decided]
+        if not decided:
+            return None
+
+        winners = [e for e in decided if e.tiebreaker and e.tiebreaker.won_tiebreaker]
+        runners_up = [e for e in decided if e.tiebreaker and not e.tiebreaker.won_tiebreaker]
+        if not winners or not runners_up:
+            return None
+
+        def fmt_score(val: float) -> str:
+            return f"{val:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+        def fmt_entry(entry: StandingEntry) -> str:
+            assert entry.tiebreaker is not None
+            rec = format_duel_record(
+                entry.tiebreaker.wins,
+                entry.tiebreaker.losses,
+                entry.tiebreaker.draws,
+            )
+            return f"{entry.player.name} ({rec})"
+
+        score_str = fmt_score(decided[0].total_score)
+        winners_str = ", ".join(fmt_entry(e) for e in winners)
+        runners_up_str = ", ".join(fmt_entry(e) for e in runners_up)
+        return (
+            f"Bei Punktegleichstand um Platz 1 ({score_str} Pkt.) entschied der direkte "
+            f"Vergleich: {winners_str} vor {runners_up_str}."
+        )
 
     def to_mediawiki_table(self) -> str:
         """Generates a MediaWiki table (wikitable) of the current tournament standings."""

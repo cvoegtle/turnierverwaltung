@@ -41,7 +41,9 @@
                 {% if standing %}
                 <div class="my-tables-stat">
                     <span class="my-tables-stat-label">Aktueller Platz</span>
-                    <span class="my-tables-stat-value">Platz {{ standing.rank }}</span>
+                    <span class="my-tables-stat-value">
+                        Platz {{ standing.rank }}{% if standing.tiebreaker and standing.tiebreaker.decided %} <span class="tiebreaker-badge{% if standing.tiebreaker.won_tiebreaker %} tiebreaker-badge-win{% endif %}" title="{{ standing.tiebreaker.summary }}" aria-label="{{ standing.tiebreaker.summary }}">DV</span>{% endif %}
+                    </span>
                 </div>
                 {% endif %}
                 <div class="my-tables-stat">

@@ -23,7 +23,11 @@ Entwickelt mit **Python**, **Flask**, **Google Cloud Datastore** und bereit für
 
 ### Turnierwertung
 - Die Punkte aller 4 Runden werden addiert.
-- **Kein Tie-Breaker**: Spieler mit gleicher Gesamtpunktzahl teilen sich den jeweiligen Platz.
+- **Tie-Breaker bei Gleichstand um Platz 1 (Direkter Vergleich)**:
+  - Bei Punktegleichstand um Platz 1 greift der direkte Vergleich nur dann, wenn genau ein Spieler im direkten Vergleich gegen **jeden einzelnen** der übrigen punktgleichen Spieler besser ist (mehr gewonnene als verlorene direkte Duelle an gemeinsamen abgeschlossenen Tischen).
+  - Ist das der Fall, erhält dieser Spieler Platz 1 und die übrigen punktgleichen Spieler teilen sich Platz 2.
+  - Andernfalls (z. B. Gleichstand/Unentschieden gegen einen der Punktgleichen, fehlende direkte Begegnung oder Kreisvergleich) greift der Tie-Breaker nicht und alle punktgleichen Spitzenreiter teilen sich Platz 1.
+  - Auf allen übrigen Plätzen (ab Platz 2) teilen sich punktgleiche Spieler den jeweiligen Platz ohne Tie-Breaker.
 
 ---
 

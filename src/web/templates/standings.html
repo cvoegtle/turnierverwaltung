@@ -72,7 +72,7 @@
                     </td>
                     <td class="col-number"><span class="badge-number">#{{ p.number }}</span></td>
                     <td class="player-name-cell col-name">
-                        <strong>{{ p.name }}</strong>{% if is_me %} <span class="visitor-you-badge no-print" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
+                        <strong>{{ p.name }}</strong>{% if entry.tiebreaker and entry.tiebreaker.decided %} <span class="tiebreaker-badge{% if entry.tiebreaker.won_tiebreaker %} tiebreaker-badge-win{% endif %}" title="{{ entry.tiebreaker.summary }}" aria-label="{{ entry.tiebreaker.summary }}">DV</span>{% endif %}{% if is_me %} <span class="visitor-you-badge no-print" role="img" aria-label="Das bist du" title="Das bist du"><span class="visitor-you-icon" aria-hidden="true">👤</span></span>{% endif %}
                     </td>
                     <td class="score-cell col-round" data-label="{{ tournament.get_game(1).name or 'Runde 1' }}">
                         {% if p.get_score(1) is not none %}
@@ -110,6 +110,11 @@
             </tbody>
         </table>
     </div>
+    {% if tiebreaker_note %}
+    <p class="standings-tiebreaker-note" role="note">
+        <strong>DV – Direkter Vergleich:</strong> {{ tiebreaker_note }}
+    </p>
+    {% endif %}
     {% else %}
     <div class="empty-state">
         <p>Noch keine Spieler oder Wertungen vorhanden.</p>

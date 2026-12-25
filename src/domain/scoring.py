@@ -3,8 +3,10 @@
 from __future__ import annotations
 import math
 from collections import defaultdict
-from typing import Dict, List, Optional, Tuple
-from src.domain.table import PlayerPlacement
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+from src.domain.player import Player
+from src.domain.table import PlayerPlacement, Table
 
 POINTS_4_PLAYER = [5.0, 3.0, 2.0, 1.0]
 POINTS_3_PLAYER = [5.0, 3.0, 1.0]
@@ -213,3 +215,136 @@ def check_table_result_inconsistencies(
         )
 
     return warnings
+
+
+@dataclass
+class DirectComparisonRecord:
+    """Head-to-head tiebreaker summary for a player in the 1st-place tied group."""
+
+    wins: int
+    losses: int
+    draws: int
+    decided: bool
+    won_tiebreaker: bool
+    summary: str
+
+    @property
+    def net(self) -> int:
+        return self.wins - self.losses
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "wins": self.wins,
+            "losses": self.losses,
+            "draws": self.draws,
+            "net": self.net,
+            "decided": self.decided,
+            "won_tiebreaker": self.won_tiebreaker,
+            "summary": self.summary,
+        }
+
+
+def format_duel_record(wins: int, losses: int, draws: int) -> str:
+    """Formats a player's head-to-head duel balance concisely."""
+    if draws == 0:
+        return f"{wins}:{losses}"
+    return f"{wins}:{losses}, {draws} Unent."
+
+
+def resolve_first_place_tiebreaker(
+    top_players: List[Player],
+    rounds: Dict[int, List[Table]],
+) -> Tuple[List[Player], List[Player], Dict[int, DirectComparisonRecord]]:
+    """Resolves a tie for 1st place via strict pairwise head-to-head dominance.
+
+    Rules:
+    - Each shared completed table (table.results non-empty) compares table
+      placement ranks: better rank -> +1 pairwise win, equal rank -> pairwise draw.
+    - The tiebreaker applies ONLY if one player is strictly better in direct
+      comparison against every single other player in top_players
+      (pair_wins[(w, x)] > pair_wins[(x, w)] for all x != w).
+      This guarantees w met every other tied player at least once and won
+      strictly more direct duels against each of them.
+    - If such a unique winner exists, they receive rank 1 and all other players
+      in top_players share rank 2. Otherwise no tiebreaker is applied and all
+      players in top_players share rank 1.
+    """
+    sorted_top = sorted(top_players, key=lambda p: p.number)
+    if len(sorted_top) < 2:
+        return sorted_top, [], {}
+
+    top_ids = {p.number for p in sorted_top}
+    pair_wins: Dict[Tuple[int, int], int] = defaultdict(int)
+    pair_draws: Dict[Tuple[int, int], int] = defaultdict(int)
+
+    for r_tables in rounds.values():
+        for table in r_tables:
+            if not table.results:
+                continue
+            ranks_at_table = {
+                res.player_number: res.rank
+                for res in table.results
+                if res.player_number in top_ids
+            }
+            present = sorted(ranks_at_table.keys())
+            for i in range(len(present)):
+                a = present[i]
+                for j in range(i + 1, len(present)):
+                    b = present[j]
+                    rank_a = ranks_at_table[a]
+                    rank_b = ranks_at_table[b]
+                    if rank_a < rank_b:
+                        pair_wins[(a, b)] += 1
+                    elif rank_b < rank_a:
+                        pair_wins[(b, a)] += 1
+                    else:
+                        pair_draws[(a, b)] += 1
+                        pair_draws[(b, a)] += 1
+
+    winner: Optional[Player] = None
+    for candidate in sorted_top:
+        c_num = candidate.number
+        if all(
+            pair_wins[(c_num, other.number)] > pair_wins[(other.number, c_num)]
+            for other in sorted_top
+            if other.number != c_num
+        ):
+            winner = candidate
+            break
+
+    if winner is None:
+        return sorted_top, [], {}
+
+    w_num = winner.number
+    runners_up = [p for p in sorted_top if p.number != w_num]
+
+    w_wins = sum(pair_wins[(w_num, o.number)] for o in runners_up)
+    w_losses = sum(pair_wins[(o.number, w_num)] for o in runners_up)
+    w_draws = sum(pair_draws[(w_num, o.number)] for o in runners_up)
+
+    records: Dict[int, DirectComparisonRecord] = {
+        w_num: DirectComparisonRecord(
+            wins=w_wins,
+            losses=w_losses,
+            draws=w_draws,
+            decided=True,
+            won_tiebreaker=True,
+            summary=f"Direkter Vergleich um Platz 1 gewonnen (Bilanz {format_duel_record(w_wins, w_losses, w_draws)})",
+        )
+    }
+
+    for p in runners_up:
+        p_wins = pair_wins[(p.number, w_num)]
+        p_losses = pair_wins[(w_num, p.number)]
+        p_draws = pair_draws[(p.number, w_num)]
+        rec_str = format_duel_record(p_wins, p_losses, p_draws)
+        records[p.number] = DirectComparisonRecord(
+            wins=p_wins,
+            losses=p_losses,
+            draws=p_draws,
+            decided=True,
+            won_tiebreaker=False,
+            summary=f"Direkter Vergleich um Platz 1 gegen {winner.name} verloren (Bilanz {rec_str})",
+        )
+
+    return [winner], runners_up, records

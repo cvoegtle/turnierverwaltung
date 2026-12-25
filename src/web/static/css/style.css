@@ -969,6 +969,37 @@ h4 {
     color: #9a3412;
 }
 
+.tiebreaker-badge {
+    display: inline-block;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    vertical-align: middle;
+    color: var(--text-muted);
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    cursor: help;
+}
+
+.tiebreaker-badge-win {
+    color: #92400e;
+    background: var(--gold-light);
+    border-color: #fcd34d;
+}
+
+.standings-tiebreaker-note {
+    margin-top: 0.85rem;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
 /* Badges */
 .round-badge {
     display: inline-block;
@@ -1449,6 +1480,15 @@ h4 {
     .rank-first, .rank-second, .rank-third {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+    }
+    .tiebreaker-badge, .tiebreaker-badge-win, .standings-tiebreaker-note {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .standings-tiebreaker-note {
+        margin-top: 0.5rem !important;
+        padding: 0.35rem 0.55rem !important;
+        font-size: 0.75rem !important;
     }
     .data-table tr {
         page-break-inside: avoid;

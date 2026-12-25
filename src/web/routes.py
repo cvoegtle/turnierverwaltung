@@ -679,10 +679,12 @@ def clear_table_result(t_id: str, round_num: int, table_num: int):
 def standings(t_id: str):
     tournament = get_tournament_or_404(t_id)
     standings_list = tournament.get_standings()
+    tiebreaker_note = tournament.get_standings_tiebreaker_note(standings_list)
     return render_template(
         "standings.html",
         tournament=tournament,
         standings=standings_list,
+        tiebreaker_note=tiebreaker_note,
     )
 
 

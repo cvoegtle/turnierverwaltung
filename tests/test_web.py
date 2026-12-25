@@ -842,4 +842,80 @@ def test_dashboard_optimal_table_size_only_for_four_player_tables(client):
     assert "Optimale Tischgröße" not in html
 
 
+def test_standings_and_exports_first_place_tiebreaker(client):
+    from src.domain.table import Seat, Table
+
+    repo = client.application.extensions["repository"]
+    t = Tournament(name="DV-Cup 2026", date="2026-12-23")
+    t.set_all_games({1: "Catan", 2: "Azul", 3: "Carcassonne", 4: "Wingspan"})
+    for idx, name in enumerate(["Anna", "Bernd", "Clara", "David", "Eva", "Felix"], start=1):
+        t.add_player(idx, name)
+
+    t.rounds[1] = [
+        Table(1, 1, 3, [Seat(1, 1), Seat(2, 2), Seat(3, 3)]),
+        Table(2, 1, 3, [Seat(1, 4), Seat(2, 5), Seat(3, 6)]),
+    ]
+    t.rounds[2] = [
+        Table(1, 2, 3, [Seat(1, 1), Seat(2, 4), Seat(3, 6)]),
+        Table(2, 2, 3, [Seat(1, 2), Seat(2, 3), Seat(3, 5)]),
+    ]
+    # Round 1: Anna beats Bernd directly (5 vs 3)
+    t.record_table_result(1, 1, [(1, 1, None), (2, 2, None), (3, 3, None)])
+    t.record_table_result(1, 2, [(4, 1, None), (5, 2, None), (6, 3, None)])
+    # Round 2: Anna=3, Bernd=5 -> both 8,00 total
+    t.record_table_result(2, 1, [(1, 2, None), (4, 3, None), (6, 1, None)])
+    t.record_table_result(2, 2, [(2, 1, None), (3, 2, None), (5, 3, None)])
+    repo.save(t)
+
+    # Standings page shows DV badge, tooltip, footnote and order Anna (1) before Bernd (2)
+    resp = client.get(f"/tournaments/{t.id}/standings")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "tiebreaker-badge-win" in html
+    assert ">DV</span>" in html
+    assert "Direkter Vergleich um Platz 1 gewonnen (Bilanz 1:0)" in html
+    assert "Direkter Vergleich um Platz 1 gegen Anna verloren (Bilanz 0:1)" in html
+    assert "standings-tiebreaker-note" in html
+    assert "Bei Punktegleichstand um Platz 1 (8,00 Pkt.) entschied der direkte Vergleich: Anna (1:0) vor Bernd (0:1)." in html
+    assert html.index("Anna") < html.index("Bernd")
+
+    # MediaWiki export reflects decided ranks while keeping existing columns
+    wiki_resp = client.get(f"/tournaments/{t.id}/export/mediawiki")
+    assert wiki_resp.status_code == 200
+    wiki = wiki_resp.get_data(as_text=True)
+    assert "! Platz !! Nr. !! Name !! Catan !! Azul !! Carcassonne !! Wingspan !! Gesamtpunkte" in wiki
+    assert "| 1 || 1 || Anna ||" in wiki
+    assert "| 2 || 2 || Bernd ||" in wiki
+
+    # my-tables page displays DV badge for Anna
+    client.post("/visitor/name", data={"visitor_name": "Anna", "next": f"/tournaments/{t.id}/my-tables"})
+    my_resp = client.get(f"/tournaments/{t.id}/my-tables")
+    assert my_resp.status_code == 200
+    my_html = my_resp.get_data(as_text=True)
+    assert "Platz 1" in my_html
+    assert "tiebreaker-badge-win" in my_html
+    assert ">DV</span>" in my_html
+
+    # Undecided tie (no head-to-head meeting) -> no DV badge, no footnote, both rank 1
+    t2 = Tournament(name="Geteilt-Cup 2026", date="2026-12-23")
+    t2.set_all_games({1: "Catan", 2: "Azul", 3: "Carcassonne", 4: "Wingspan"})
+    for idx, name in enumerate(["Anna", "Bernd", "Clara", "David", "Eva", "Felix"], start=1):
+        t2.add_player(idx, name)
+    t2.rounds[1] = [
+        Table(1, 1, 3, [Seat(1, 1), Seat(2, 3), Seat(3, 5)]),
+        Table(2, 1, 3, [Seat(1, 2), Seat(2, 4), Seat(3, 6)]),
+    ]
+    t2.record_table_result(1, 1, [(1, 1, None), (3, 2, None), (5, 3, None)])
+    t2.record_table_result(1, 2, [(2, 1, None), (4, 2, None), (6, 3, None)])
+    repo.save(t2)
+
+    resp2 = client.get(f"/tournaments/{t2.id}/standings")
+    assert resp2.status_code == 200
+    html2 = resp2.get_data(as_text=True)
+    assert "tiebreaker-badge" not in html2
+    assert "standings-tiebreaker-note" not in html2
+    assert html2.count("rank-first") == 2
+
+
+
 
