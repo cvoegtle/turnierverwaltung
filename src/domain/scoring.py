@@ -170,27 +170,41 @@ def check_table_result_inconsistencies(
     # - Same score with different ranks (valid tiebreaker)
     # - Consistently ascending scores (e.g., low-score-wins games like 10, 25, 40, 60)
     scored_entries = [(p_num, rank, score) for p_num, rank, score in entries if score is not None]
-    if not scored_entries:
-        return warnings
-
-    if len(scored_entries) < len(entries):
+    if 0 < len(scored_entries) < len(entries):
         warnings.append(
             f"Unvollständige Spielpunkte: Nur für {len(scored_entries)} von {len(entries)} "
             f"Spielern wurden Spielpunkte eingetragen."
         )
 
-    scores_by_rank: Dict[int, List[float]] = defaultdict(list)
-    for _, rank, score in scored_entries:
+    scores_by_rank: Dict[int, List[Optional[float]]] = defaultdict(list)
+    for _, rank, score in entries:
         scores_by_rank[rank].append(score)
 
     for rank in sorted(scores_by_rank.keys()):
-        rank_scores = scores_by_rank[rank]
-        if len(set(rank_scores)) > 1:
-            formatted = ", ".join(_format_score(s) for s in rank_scores)
+        rank_entries = scores_by_rank[rank]
+        if len(rank_entries) < 2:
+            continue
+        recorded_scores = [s for s in rank_entries if s is not None]
+        if len(set(recorded_scores)) > 1:
+            formatted = ", ".join(_format_score(s) for s in recorded_scores)
             warnings.append(
                 f"Inkonsistente Spielpunkte: Auf Platz {rank} wurden unterschiedliche "
                 f"Spielpunkte eingetragen ({formatted})."
             )
+        elif len(recorded_scores) == 0:
+            warnings.append(
+                f"Fehlende Spielpunkte bei Gleichstand: {len(rank_entries)} Spieler teilen sich "
+                f"Platz {rank}, aber es wurden keine Spielpunkte erfasst."
+            )
+        elif len(recorded_scores) < len(rank_entries):
+            warnings.append(
+                f"Unvollständige Spielpunkte bei Gleichstand: {len(rank_entries)} Spieler teilen sich "
+                f"Platz {rank}, aber es wurden nur für {len(recorded_scores)} von {len(rank_entries)} "
+                f"Spielern Spielpunkte erfasst."
+            )
+
+    if not scored_entries:
+        return warnings
 
     desc_pairs = 0
     asc_pairs = 0

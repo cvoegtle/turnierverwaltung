@@ -142,7 +142,7 @@ def test_build_table_placements():
     ],
 )
 def test_check_inconsistencies_valid_ranks_no_warnings(capacity, ranks):
-    entries = [(idx + 1, rank, None) for idx, rank in enumerate(ranks)]
+    entries = [(idx + 1, rank, float(100 - rank * 10)) for idx, rank in enumerate(ranks)]
     assert check_table_result_inconsistencies(capacity, entries) == []
 
 
@@ -162,11 +162,83 @@ def test_check_inconsistencies_valid_ranks_no_warnings(capacity, ranks):
     ],
 )
 def test_check_inconsistencies_invalid_ranks(capacity, ranks, expected_substrings):
-    entries = [(idx + 1, rank, None) for idx, rank in enumerate(ranks)]
+    entries = [(idx + 1, rank, float(100 - rank * 10)) for idx, rank in enumerate(ranks)]
     warnings = check_table_result_inconsistencies(capacity, entries)
     assert len(warnings) == 1
     for sub in expected_substrings:
         assert sub in warnings[0]
+
+
+def test_check_inconsistencies_invalid_rank_tie_without_scores():
+    entries = [(1, 2, None), (2, 2, None), (3, 3, None), (4, 4, None)]
+    warnings = check_table_result_inconsistencies(4, entries)
+    assert len(warnings) == 2
+    assert any("kein 1. Platz" in w and "erwartet: 1, 1, 3, 4" in w for w in warnings)
+    assert any(
+        "Fehlende Spielpunkte bei Gleichstand: 2 Spieler teilen sich Platz 2" in w
+        for w in warnings
+    )
+
+
+def test_check_inconsistencies_ties_and_missing_or_partial_scores():
+    # Unique ranks without any raw scores -> no warnings
+    assert check_table_result_inconsistencies(4, [(1, 1, None), (2, 2, None), (3, 3, None), (4, 4, None)]) == []
+    assert check_table_result_inconsistencies(3, [(1, 1, None), (2, 2, None), (3, 3, None)]) == []
+
+    # Ties without any raw scores (4-player and 3-player, 2/3/4-way, double tie)
+    for capacity, ranks, expected_messages in [
+        (4, [1, 1, 3, 4], ["2 Spieler teilen sich Platz 1"]),
+        (3, [1, 2, 2], ["2 Spieler teilen sich Platz 2"]),
+        (4, [1, 2, 2, 2], ["3 Spieler teilen sich Platz 2"]),
+        (4, [1, 1, 1, 1], ["4 Spieler teilen sich Platz 1"]),
+        (4, [1, 1, 3, 3], ["2 Spieler teilen sich Platz 1", "2 Spieler teilen sich Platz 3"]),
+    ]:
+        entries = [(idx + 1, rank, None) for idx, rank in enumerate(ranks)]
+        warnings = check_table_result_inconsistencies(capacity, entries)
+        assert len(warnings) == len(expected_messages)
+        for msg in expected_messages:
+            assert any("Fehlende Spielpunkte bei Gleichstand" in w and msg in w for w in warnings)
+
+    # Tied rank missing scores while other ranks have scores
+    tied_missing_others_scored = [(1, 1, None), (2, 1, None), (3, 3, 50.0), (4, 4, 30.0)]
+    warnings = check_table_result_inconsistencies(4, tied_missing_others_scored)
+    assert any("Unvollständige Spielpunkte: Nur für 2 von 4 Spielern" in w for w in warnings)
+    assert any(
+        "Fehlende Spielpunkte bei Gleichstand: 2 Spieler teilen sich Platz 1" in w
+        for w in warnings
+    )
+
+    # Tied rank with only partial scores (2-way and 3-way)
+    partial_2 = [(1, 1, 100.0), (2, 1, None), (3, 3, 80.0), (4, 4, 60.0)]
+    warnings_2 = check_table_result_inconsistencies(4, partial_2)
+    assert any("Unvollständige Spielpunkte: Nur für 3 von 4 Spielern" in w for w in warnings_2)
+    assert any(
+        "Unvollständige Spielpunkte bei Gleichstand: 2 Spieler teilen sich Platz 1, "
+        "aber es wurden nur für 1 von 2 Spielern Spielpunkte erfasst." in w
+        for w in warnings_2
+    )
+
+    partial_3 = [(1, 1, 100.0), (2, 1, 100.0), (3, 1, None), (4, 4, 60.0)]
+    warnings_3 = check_table_result_inconsistencies(4, partial_3)
+    assert any("Unvollständige Spielpunkte: Nur für 3 von 4 Spielern" in w for w in warnings_3)
+    assert any(
+        "Unvollständige Spielpunkte bei Gleichstand: 3 Spieler teilen sich Platz 1, "
+        "aber es wurden nur für 2 von 3 Spielern Spielpunkte erfasst." in w
+        for w in warnings_3
+    )
+
+    # 3-way tie with different AND missing scores
+    mixed_3 = [(1, 1, 100.0), (2, 1, 80.0), (3, 1, None), (4, 4, 60.0)]
+    warnings_mixed = check_table_result_inconsistencies(4, mixed_3)
+    assert any("Unvollständige Spielpunkte: Nur für 3 von 4 Spielern" in w for w in warnings_mixed)
+    assert any(
+        "Auf Platz 1 wurden unterschiedliche Spielpunkte eingetragen (100, 80)." in w
+        for w in warnings_mixed
+    )
+
+    # Ties with identical scores (including 0.0 and low-score-wins ascending) -> no warning
+    assert check_table_result_inconsistencies(4, [(1, 1, 0.0), (2, 1, 0.0), (3, 3, 5.0), (4, 4, 10.0)]) == []
+    assert check_table_result_inconsistencies(4, [(1, 1, 10.0), (2, 1, 10.0), (3, 3, 25.0), (4, 4, 40.0)]) == []
 
 
 def test_check_inconsistencies_raw_scores_and_exclusions():

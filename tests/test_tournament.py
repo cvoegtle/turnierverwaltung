@@ -339,6 +339,22 @@ def test_record_table_result_returns_warnings_but_saves():
     assert any("unterschiedliche Spielpunkte" in w for w in warnings_bad)
     assert any("Reihenfolge der Spielpunkte widerspricht" in w for w in warnings_bad)
 
+    # Tie without raw scores -> warning returned, result still saved
+    warnings_tie_no_score = t.record_table_result(
+        1,
+        table.table_number,
+        [
+            (p_nums[0], 1, None),
+            (p_nums[1], 1, None),
+            (p_nums[2], 3, None),
+            (p_nums[3], 4, None),
+        ],
+    )
+    assert table.is_completed is True
+    assert t.get_player(p_nums[0]).scores[1] == 4.0
+    assert t.get_player(p_nums[1]).scores[1] == 4.0
+    assert any("Fehlende Spielpunkte bei Gleichstand" in w for w in warnings_tie_no_score)
+
 
 def _make_round_table(round_num: int, table_num: int, player_numbers: list[int]):
     from src.domain.table import Seat, Table

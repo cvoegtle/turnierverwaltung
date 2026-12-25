@@ -681,6 +681,78 @@ def test_table_result_inconsistency_warnings(client):
     assert "alert-success" in html
     assert "alert-warning" not in html
 
+    # 2b. Unique ranks without raw scores -> saved, no warning
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"rank_{p_nums[1]}": "2",
+            f"rank_{p_nums[2]}": "3",
+            f"rank_{p_nums[3]}": "4",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" not in html
+
+    # 2c. Tie with identical raw scores -> saved, no warning
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"score_{p_nums[0]}": "100",
+            f"rank_{p_nums[1]}": "1",
+            f"score_{p_nums[1]}": "100",
+            f"rank_{p_nums[2]}": "3",
+            f"score_{p_nums[2]}": "80",
+            f"rank_{p_nums[3]}": "4",
+            f"score_{p_nums[3]}": "60",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" not in html
+
+    # 2d. Tie without raw scores -> saved AND warning shown
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"rank_{p_nums[1]}": "1",
+            f"rank_{p_nums[2]}": "3",
+            f"rank_{p_nums[3]}": "4",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" in html
+    assert "Fehlende Spielpunkte bei Gleichstand" in html
+    assert "Platz 1" in html
+
+    # 2e. Tie with partial raw scores -> saved AND warning shown
+    resp = client.post(
+        result_url,
+        data={
+            f"rank_{p_nums[0]}": "1",
+            f"score_{p_nums[0]}": "100",
+            f"rank_{p_nums[1]}": "1",
+            f"score_{p_nums[1]}": "",
+            f"rank_{p_nums[2]}": "3",
+            f"score_{p_nums[2]}": "80",
+            f"rank_{p_nums[3]}": "4",
+            f"score_{p_nums[3]}": "60",
+        },
+        follow_redirects=True,
+    )
+    html = resp.get_data(as_text=True)
+    assert "alert-success" in html
+    assert "alert-warning" in html
+    assert "Unvollständige Spielpunkte bei Gleichstand" in html
+    assert "Platz 1" in html
+
     # 3. Inconsistent ranks (2, 2, 3, 4) -> still saved AND warning shown
     resp = client.post(
         result_url,
